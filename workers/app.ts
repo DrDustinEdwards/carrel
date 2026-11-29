@@ -3,6 +3,8 @@ import { withAdminIdle } from "@dustinedwards/site-runtime/access";
 import { exportAuditLog } from "@dustinedwards/site-runtime/audit-log";
 import { ADMIN_LIST_PATH, adminListResponse } from "@dustinedwards/site-runtime/access-drift";
 import { runJobs } from "@dustinedwards/site-runtime/cron";
+import { ensureTickerArmed, TICKER_NAME } from "@dustinedwards/site-runtime/cron-lock";
+import { tickerFor } from "@dustinedwards/site-runtime/cron-lock/durable-object";
 import { deployedSha } from "@dustinedwards/site-runtime/deploy";
 import { maintenanceOn, maintenanceResponse } from "@dustinedwards/site-runtime/maintenance";
 import {
@@ -23,7 +25,13 @@ import { cloudflareContext, cspNonceContext, viewerContext, zoneContext } from "
 import { knownZone } from "capsomer/behavior/time";
 import { runBackup } from "~/lib/backup.server";
 import { draftEpisodes } from "~/lib/episode-drafts.server";
-import { ALL_JOBS, CRON_JOBS, type JobName, type ScheduledJob } from "~/lib/cron-schedule";
+import {
+  ALL_JOBS,
+  CRON_JOBS,
+  QUARTER_HOUR_CRON,
+  type JobName,
+  type ScheduledJob,
+} from "~/lib/cron-schedule";
 import { PANEL_PATH, panelAnswer } from "~/lib/google/panel.server";
 import { driveNotice, WATCH_PATH } from "~/lib/google/watch.server";
 import { OPERATOR_PATH, operatorAnswer } from "~/lib/operator.server";
@@ -48,6 +56,7 @@ import { demoHeaders, isDemo } from "./demo";
 import { nonceFor, withSecurityHeaders } from "./security-headers";
 
 export { DocRoom } from "./doc-room";
+export { CronLock } from "@dustinedwards/site-runtime/cron-lock/durable-object";
 // The AI door's rate limiter and tool-call log, site-runtime's (app/lib/mcp/door.ts, server.ts).
 export { ToolCallLog } from "@dustinedwards/site-runtime/audit-log";
 export { RateLimiter } from "@dustinedwards/site-runtime/rate-limit/durable-object";
@@ -232,6 +241,11 @@ function withWork(jobs: ScheduledJob[], env: Env, ctx: ExecutionContext) {
   return jobs.map((job) => ({ ...job, run: () => WORK[job.name](env, ctx) }));
 }
 
+// The fallback alarm: every five minutes it reruns a job of the quarter-hour list whose trigger missed.
+export class CronTicker extends tickerFor<Env>((env, ctx) => ({
+  [QUARTER_HOUR_CRON]: withWork(CRON_JOBS[QUARTER_HOUR_CRON] ?? [], env, ctx as ExecutionContext),
+})) {}
+
 /*
  * Each trigger runs its own list (app/lib/cron-schedule.ts): each job in turn, isolated, cut off at its timeout and
  * recorded in cron_runs for /health's cron check (site-runtime's runJobs). The nightly trigger runs the dump, then the
@@ -242,12 +256,13 @@ async function scheduled(
   env: Env,
   ctx: ExecutionContext,
 ): Promise<void> {
+  await ensureTickerArmed(env.CRON_TICKER, TICKER_NAME);
   const jobs = CRON_JOBS[controller.cron];
   if (!jobs) {
     logEvent("cron_unknown_trigger", { cron: controller.cron }, { level: "error" });
     throw new Error(`No jobs for the cron trigger ${controller.cron}.`);
   }
-  await runJobs(env.DB, withWork(jobs, env, ctx));
+  await runJobs(env.DB, withWork(jobs, env, ctx), { lock: env.CRON_LOCK });
 }
 
 // Prelum's markdownCopies: the two public pages (the home page and the accessibility statement) have a Markdown copy at

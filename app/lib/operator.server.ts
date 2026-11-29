@@ -26,7 +26,7 @@ export function operatorAnswer(
           "completed, and a warning when any is past 26 hours. The same read as /health's backup field.",
         run: () => backupStatus(env),
       },
-      run_job: runJobTool(env.DB, jobs),
+      run_job: runJobTool(env.DB, jobs, { lock: env.CRON_LOCK }),
     },
   });
 }
