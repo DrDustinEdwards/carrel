@@ -2,7 +2,7 @@
 
 Carrel's AI work runs on one of two engines: Dustin's Claude subscription (a Claude Code routine) or the Claude API
 (a direct call with the Worker's `ANTHROPIC_API_KEY`). The choice is site-runtime's `./ai-engine`; the page is `/ai`
-(Owner only). The PR checker is not part of this; it stays on DeepSeek.
+(Owner only). The PR checker is not part of this; it runs in Capsid on Claude Haiku 5.5.
 
 ## Settings
 
