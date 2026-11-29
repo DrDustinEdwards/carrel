@@ -10,7 +10,6 @@ import {
   authorshipRecord,
   bookVoice,
   authorshipReport,
-  dismissFinding,
   exportGate,
   listFiles,
   listFindings,
@@ -22,6 +21,7 @@ import {
 import { createBook, deleteBook } from "~/lib/book-project.server";
 import { autosave, readDraft } from "~/lib/content.server";
 import { requireSiteProject } from "~/lib/projects.server";
+import { dismissFinding } from "~/lib/ai.server";
 
 import { addBook, addPerson, addProject, sharedBook, testEnv } from "./env";
 import { BASELINE, PLANT } from "./fixtures/voice";

@@ -19,7 +19,7 @@ import { changeContributors, changes, drafts, people, rooms } from "~/db/schema"
 import type { JsonDoc } from "capsomer/behavior/collab-editor";
 import type { Dialect } from "capsomer/behavior/rich-editor";
 import { draftOf } from "~/lib/content.server";
-import type { Viewer } from "~/lib/people.server";
+import { requireCan, type Viewer } from "~/lib/people.server";
 import { can, type Role } from "~/lib/roles";
 import { roomName, roomViewer } from "~/lib/editor/room-protocol";
 
@@ -144,7 +144,7 @@ export async function replaceRoom(
   itemId: string,
   input: Pick<ReplaceInput, "markdown" | "version" | "unsaved" | "doc" | "threads">,
 ): Promise<void> {
-  if (!can(project.role, "edit")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "edit");
   const room = await stub(env, project.id, itemId);
   if (!(await room.replace({ ...input, by: viewer.name || viewer.email })))
     throw new Response("Open the file before replacing its text.", { status: 409 });
@@ -166,7 +166,7 @@ export async function mergeRoom(
     merged: string;
   },
 ): Promise<boolean> {
-  if (!can(project.role, "edit")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "edit");
   const room = await stub(env, project.id, itemId);
   return room.replace({
     markdown: input.merged,

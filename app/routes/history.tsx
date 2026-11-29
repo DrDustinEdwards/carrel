@@ -21,6 +21,7 @@ import {
   type Side,
   SourcePanel,
   sides,
+  workingDraft,
   type View,
 } from "~/components/history/history-view";
 import { utc } from "capsomer/behavior/time";
@@ -105,12 +106,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
         time: doc.updatedAt ?? undefined,
         text: doc.source,
       };
-      const after: Side = {
-        title: "Your working draft",
-        who: viewer.name,
-        time: draft.updatedAt,
-        text: draft.source,
-      };
+      const after: Side = workingDraft(viewer.name, draft);
       view = sides(
         "Your working draft against the site's version",
         `${itemId}.md`,
@@ -126,12 +122,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     } else {
       const ai = await readAiDraft(env.DB, project, viewer, itemId, id);
       const mine: Side = draft
-        ? {
-            title: "Your working draft",
-            who: viewer.name,
-            time: draft.updatedAt,
-            text: draft.source,
-          }
+        ? workingDraft(viewer.name, draft)
         : { title: "On the site", time: doc?.updatedAt ?? undefined, text: doc?.source ?? "" };
       const theirs: Side = {
         title: `AI draft from ${ai.client}`,

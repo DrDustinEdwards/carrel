@@ -14,9 +14,8 @@ import { googleTokens, manuscripts, sentDocs } from "~/db/schema";
 import { AiRefusal } from "~/lib/ai.server";
 import { autosave, readDoc, readDraft } from "~/lib/content.server";
 import { hasRoom, replaceRoom } from "~/lib/rooms.server";
-import type { Viewer } from "~/lib/people.server";
+import { requireCan, requireOwner, type Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";
-import { can } from "~/lib/roles";
 
 import { exportGoogleDoc, GOOGLE_DOC, waitingIn } from "./docs.server";
 import { userAccessToken } from "./oauth.server";
@@ -43,11 +42,6 @@ export function manuscriptsFolder(env: Env): string | null {
     env as { GOOGLE_MANUSCRIPTS_FOLDER_ID?: string }
   ).GOOGLE_MANUSCRIPTS_FOLDER_ID?.trim();
   return id && /^[A-Za-z0-9_-]+$/.test(id) ? id : null;
-}
-
-/** Manuscripts are Dustin's alone (design section 3, "Roles"). */
-export function requireOwner(viewer: Viewer) {
-  if (!viewer.isOwner) throw new Response("Not found", { status: 404 });
 }
 
 type DriveFile = {
@@ -387,7 +381,7 @@ export async function createGoogleDoc(
 
 /** Sending outside Carrel is the Owner's (design section 3, "Roles": send externally). */
 function requireSend(project: SiteProject) {
-  if (!can(project.role, "send_external")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "send_external");
 }
 
 /**

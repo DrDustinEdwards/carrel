@@ -3,6 +3,7 @@
 // Access at the browser door, and the one-use state ties the callback to a start made here.
 
 import { logEvent } from "@dustinedwards/site-runtime/log";
+import { requireOwner } from "~/lib/people.server";
 import { redirect } from "react-router";
 
 import { getEnv, getViewer } from "~/lib/context";
@@ -15,7 +16,7 @@ import type { Route } from "./+types/auth.google";
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const env = getEnv(context);
   const viewer = getViewer(context);
-  if (!viewer.isOwner) throw new Response("Not found", { status: 404 });
+  requireOwner(viewer);
   const url = new URL(request.url);
   const done = (code: keyof typeof GOOGLE_MESSAGES, detail?: string) => {
     if (detail) logEvent("google.connect-failed", { detail }, { level: "error" });

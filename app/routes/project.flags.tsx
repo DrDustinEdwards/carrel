@@ -15,7 +15,7 @@ import { Pill, Status } from "capsomer/react/status";
 import { Time } from "capsomer/react/time";
 import { PageHead } from "capsomer/react/page-head";
 
-import { dismissItemFinding, projectFlags } from "~/lib/ai.server";
+import { dismissFinding, projectFlags } from "~/lib/ai.server";
 import { getEnv, getViewer } from "~/lib/context";
 import { requireSiteProject } from "~/lib/projects.server";
 import { can } from "~/lib/roles";
@@ -53,7 +53,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   const id = Number(form.get("flag"));
   const item = String(form.get("item") ?? "");
   if (!Number.isInteger(id) || !item) throw new Response("Bad request", { status: 400 });
-  await dismissItemFinding(env.DB, project, viewer, item, id);
+  await dismissFinding(env.DB, project, viewer, id, item);
   return { dismissed: id };
 }
 

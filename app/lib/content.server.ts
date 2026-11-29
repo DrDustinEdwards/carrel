@@ -12,9 +12,9 @@ import { indexDoc } from "~/lib/index.server";
 import { checkLegalWrite } from "~/lib/legal.server";
 import { missingAltRefusal, postFieldRefusal, searchFieldRefusal } from "~/lib/seo-checks";
 import { listedFields } from "~/lib/seo.server";
-import type { Viewer } from "~/lib/people.server";
+import { forbid, requireCan, type Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";
-import { can, mayPublish, type Action, type Role } from "~/lib/roles";
+import { can, mayPublish, type Role } from "~/lib/roles";
 import { siteClient, siteConnection } from "~/lib/sites.server";
 import { recordPublication, summaryFrom } from "~/lib/social/queue.server";
 import { logEvent } from "@dustinedwards/site-runtime/log";
@@ -37,16 +37,8 @@ export type WriteOutcome =
   | { ok: false; reason: "conflict"; currentVersion: string | null; message: string }
   | { ok: false; reason: "refused" | "failed"; message: string };
 
-function forbid(): never {
-  throw new Response("Forbidden", { status: 403 });
-}
-
 /** Enough of a project to check a role on it: a site or a book. Drafts are keyed by project and item either way. */
 export type ProjectRole = { id: number; role: Role };
-
-function requireCan(project: { role: Role }, action: Action) {
-  if (!can(project.role, action)) forbid();
-}
 
 /**
  * A 404 from the site means the item is not there yet, which is how a new post starts. The doc carries
@@ -451,7 +443,7 @@ export async function listItemDrafts(
   itemId: string,
   kind: ItemDraftKind,
 ) {
-  if (!can(project.role, "read")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "read");
   return drizzle(db)
     .select()
     .from(itemDrafts)
@@ -468,7 +460,7 @@ export async function readItemDraft(
   kind: ItemDraftKind,
   id: number,
 ) {
-  if (!can(project.role, "read")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "read");
   const row = await drizzle(db)
     .select()
     .from(itemDrafts)

@@ -35,6 +35,10 @@ export type View =
       after: Side | null;
     };
 
+export function workingDraft(name: string, draft: { updatedAt: string; source: string }): Side {
+  return { title: "Your working draft", who: name, time: draft.updatedAt, text: draft.source };
+}
+
 /** Both texts are in Carrel: line by line is a patch built here, word by word the two texts side by side. */
 export function sides(heading: string, fileName: string, before: Side, after: Side, by: By): View {
   if (by === "word") return { kind: "compare", heading, patch: null, before, after };

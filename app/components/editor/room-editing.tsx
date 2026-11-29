@@ -4,6 +4,8 @@
 
 import { useRoomEditing as useCollabRoom, type RoomEditing } from "capsomer/react/collab-editor";
 import { useRemembered } from "capsomer/react/hooks";
+import { useMessage } from "capsomer/react/message";
+import { useEffect } from "react";
 
 import type { RoomViewer } from "@dustinedwards/site-runtime/doc-room";
 
@@ -12,10 +14,10 @@ export function useRoomEditing(data: {
   room: { path: string; viewer: RoomViewer; names: Record<string, string> } | null;
   source: string;
   unsaved: boolean;
-}): RoomEditing {
+}): RoomEditing & { source: string; setSource: (next: string) => void } {
   const [mode, onMode] = useRemembered("carrel:write-mode");
   const [round, onRound] = useRemembered("carrel:suggest-round");
-  return useCollabRoom({
+  const editing = useCollabRoom({
     path: data.room?.path ?? "",
     initial: data.source,
     unsaved: data.unsaved,
@@ -27,4 +29,16 @@ export function useRoomEditing(data: {
     round: round ?? "",
     onRound,
   });
+  const { room } = editing;
+  const { say } = useMessage();
+  useEffect(() => {
+    if (room.notice) say(room.notice);
+  }, [room.notice, say]);
+  return {
+    ...editing,
+    source: data.room ? room.source : data.source,
+    setSource: (next) => {
+      if (!room.setSource(next).ok) say("Accept or reject the suggestions in that passage first.");
+    },
+  };
 }

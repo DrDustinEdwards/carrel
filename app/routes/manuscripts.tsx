@@ -4,6 +4,7 @@
 // tools (docs.server.ts), and here Dustin sets each Doc's lock against them and how he hears of a direct write.
 
 import { useState } from "react";
+import { requireOwner } from "~/lib/people.server";
 import { Form, useFetcher, useNavigation } from "react-router";
 import { Table } from "capsomer/react/table";
 import { ButtonLink } from "capsomer/react/link";
@@ -47,7 +48,7 @@ export function meta() {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = getEnv(context);
   const viewer = getViewer(context);
-  if (!viewer.isOwner) throw new Response("Not found", { status: 404 });
+  requireOwner(viewer);
   const url = new URL(request.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
   const sa = saConnection(env);
@@ -97,7 +98,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export async function action({ request, context }: Route.ActionArgs) {
   const env = getEnv(context);
   const viewer = getViewer(context);
-  if (!viewer.isOwner) throw new Response("Not found", { status: 404 });
+  requireOwner(viewer);
   const form = await readForm(request);
   const intent = String(form.get("intent") ?? "refresh");
   if (intent === "lock") {

@@ -219,52 +219,29 @@ describe("one commit for many renames", () => {
     expect(gh.files.has(`${SLUG}/${A1}`)).toBe(false);
   });
 
+  const moveA1 = (sha: string, to = `${SLUG}/chapters/01-arrival/03-the-gate.md`) =>
+    gh.repo.commitMany({
+      renames: [{ from: `${SLUG}/${A1}`, to, sha }],
+      message: "m",
+      author: { name: "a", email: "a@b" },
+    });
+
   it("PLANT: refuses when a file changed in Git since Carrel read it, and moves nothing", async () => {
     const gate = gh.files.get(`${SLUG}/${A1}`)!;
     await gh.commitElsewhere(`${SLUG}/${A1}`, scene("Nell", "Changed elsewhere."));
     const head = gh.head();
-    await expect(
-      gh.repo.commitMany({
-        renames: [
-          {
-            from: `${SLUG}/${A1}`,
-            to: `${SLUG}/chapters/01-arrival/03-the-gate.md`,
-            sha: gate.sha,
-          },
-        ],
-        message: "m",
-        author: { name: "a", email: "a@b" },
-      }),
-    ).rejects.toBeInstanceOf(GitConflict);
+    await expect(moveA1(gate.sha)).rejects.toBeInstanceOf(GitConflict);
     expect(gh.head()).toBe(head);
   });
 
   it("PLANT: refuses to land on a file that stays, and never forces a branch that moved meanwhile", async () => {
     const gate = gh.files.get(`${SLUG}/${A1}`)!;
-    await expect(
-      gh.repo.commitMany({
-        renames: [{ from: `${SLUG}/${A1}`, to: `${SLUG}/${A2}`, sha: gate.sha }],
-        message: "m",
-        author: { name: "a", email: "a@b" },
-      }),
-    ).rejects.toBeInstanceOf(GitConflict);
+    await expect(moveA1(gate.sha, `${SLUG}/${A2}`)).rejects.toBeInstanceOf(GitConflict);
     gh.raceNextRefMove(
       async () =>
         void (await gh.commitElsewhere(`${SLUG}/outline/plan.md`, "# Plan, pushed meanwhile\n")),
     );
-    await expect(
-      gh.repo.commitMany({
-        renames: [
-          {
-            from: `${SLUG}/${A1}`,
-            to: `${SLUG}/chapters/01-arrival/03-the-gate.md`,
-            sha: gate.sha,
-          },
-        ],
-        message: "m",
-        author: { name: "a", email: "a@b" },
-      }),
-    ).rejects.toBeInstanceOf(GitConflict);
+    await expect(moveA1(gate.sha)).rejects.toBeInstanceOf(GitConflict);
     expect(gh.files.get(`${SLUG}/outline/plan.md`)!.source).toBe("# Plan, pushed meanwhile\n");
     expect(gh.files.has(`${SLUG}/${A1}`)).toBe(true);
   });

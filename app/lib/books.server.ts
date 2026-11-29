@@ -18,7 +18,7 @@ import {
 } from "~/db/schema";
 import { draftOf } from "~/lib/content.server";
 import { AiRefusal, type AiSession } from "~/lib/ai.server";
-import type { Viewer } from "~/lib/people.server";
+import { requireCan, type Viewer } from "~/lib/people.server";
 import { projectBySlug } from "~/lib/projects.server";
 import { can, type Action, type Role } from "~/lib/roles";
 import { checkNovelFile, fingerprints, type BookContext, type Finding } from "~/lib/novels/checks";
@@ -44,14 +44,6 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import { isoDay } from "@drdustinedwards/site-helpers/xml";
 
 export type BookProject = { id: number; slug: string; name: string; book: string; role: Role };
-
-function forbid(): never {
-  throw new Response("Forbidden", { status: 403 });
-}
-
-function requireCan(project: BookProject, action: Action) {
-  if (!can(project.role, action)) forbid();
-}
 
 export async function requireBookProject(
   db: D1Database,
@@ -321,23 +313,6 @@ export async function listFindings(
     .where(and(...where))
     .orderBy(asc(findings.path), asc(findings.line), asc(findings.id))
     .all();
-}
-
-/** Checks flag; a person decides. Dismissing a flag clears it for export, so it is the Owner's call. */
-export async function dismissFinding(
-  db: D1Database,
-  project: BookProject,
-  viewer: Viewer,
-  id: number,
-  now = new Date(),
-) {
-  requireCan(project, "publish");
-  const result = await drizzle(db)
-    .update(findings)
-    .set({ status: "dismissed", dismissedBy: viewer.id, dismissedAt: now.toISOString() })
-    .where(and(eq(findings.id, id), eq(findings.projectId, project.id)))
-    .returning({ id: findings.id });
-  if (result.length === 0) throw new Response("Not found", { status: 404 });
 }
 
 export type BookRefresh = {

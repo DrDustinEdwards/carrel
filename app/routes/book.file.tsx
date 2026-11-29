@@ -11,7 +11,7 @@ import { FlagRow } from "~/components/editor/flags-panel";
 import { Alert, Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
-import { DraftConfirms } from "~/components/draft-confirms";
+import { DraftConfirms, OwnDraftBanner } from "~/components/draft-confirms";
 import { Disclosure } from "capsomer/react/disclosure";
 import { Field } from "capsomer/react/field";
 import { Select } from "capsomer/react/select";
@@ -34,7 +34,6 @@ import { Binder } from "~/components/writing/binder";
 import {
   bookRepo,
   checkDraft,
-  dismissFinding,
   indexedFile,
   listFiles,
   listFindings,
@@ -42,7 +41,7 @@ import {
   saveBookFile,
   type BookWrite,
 } from "~/lib/books.server";
-import { AiRefusal, listAiDraftSources, readAiDraft } from "~/lib/ai.server";
+import { AiRefusal, dismissFinding, listAiDraftSources, readAiDraft } from "~/lib/ai.server";
 import { bringInDoc, readDocLink, sendToDoc } from "~/lib/google/book-docs.server";
 import { GOOGLE_DOC } from "~/lib/google/docs.server";
 import { listManuscripts } from "~/lib/google/drive.server";
@@ -390,14 +389,7 @@ function BookFile({ data }: { data: Route.ComponentProps["loaderData"] }) {
   const base = `/b/${data.project.slug}`;
 
   const editing = useRoomEditing(data);
-  const { room } = editing;
-  const source = data.room ? room.source : data.source;
-  const setSource = (next: string) => {
-    if (!room.setSource(next).ok) say("Accept or reject the suggestions in that passage first.");
-  };
-  useEffect(() => {
-    if (room.notice) say(room.notice);
-  }, [room.notice, say]);
+  const { room, source, setSource } = editing;
   const readOnly = !data.room;
 
   // Words this person pasted or dropped into the text and not yet reported: they reach the file but
@@ -534,32 +526,7 @@ function BookFile({ data }: { data: Route.ComponentProps["loaderData"] }) {
           </Banner>
         ) : null}
         {data.ownDraft && data.canEdit ? (
-          <Banner
-            tone="info"
-            title="You have a draft of your own from before shared editing"
-            actions={
-              <>
-                <Button
-                  size="sm"
-                  pending={busy}
-                  onClick={(event) => asking.ask({ kind: "put-draft" }, event.currentTarget)}
-                >
-                  Put it in for everyone
-                </Button>
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  pending={busy}
-                  onClick={(event) => asking.ask({ kind: "drop-draft" }, event.currentTarget)}
-                >
-                  Delete it
-                </Button>
-              </>
-            }
-          >
-            It was saved <Time at={data.ownDraft.updatedAt} format="exact" />. Putting it in
-            replaces the text everyone here is working on.
-          </Banner>
+          <OwnDraftBanner updatedAt={data.ownDraft.updatedAt} busy={busy} ask={asking.ask} />
         ) : null}
         {data.problems.length > 0 ? (
           <Banner tone="warn" title="The header has lines Carrel does not read">

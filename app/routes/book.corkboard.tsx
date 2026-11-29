@@ -20,7 +20,7 @@ import { reorderBook, chapterSources, type ReorderResult } from "~/lib/binder.se
 import { bookHead, bookRepo, listFiles, requireBookProject } from "~/lib/books.server";
 import { getEnv, getViewer } from "~/lib/context";
 import { parseFile } from "~/lib/novels/frontmatter";
-import { titleFromSegment } from "~/lib/novels/layout";
+import { nameFromFile, titleFromSegment } from "~/lib/novels/layout";
 import { can } from "~/lib/roles";
 import {
   currentOrder,
@@ -69,7 +69,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         const summary = header?.summary ?? "";
         return {
           path,
-          title: titleFromSegment(path.split("/")[2]!.replace(/\.md$/, "")),
+          title: nameFromFile(path),
           summary: summary || firstSentence(parseFile(sources.get(path) ?? "").body),
           fromText: !summary,
           pov: header?.pov ?? "",

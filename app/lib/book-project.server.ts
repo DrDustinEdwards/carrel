@@ -15,12 +15,8 @@ import { bookRepo, requireBookProject, saveBookFile, type BookProject } from "~/
 import { bringInDoc, sendToDoc } from "~/lib/google/book-docs.server";
 import { isBookFolder, isBookPath } from "~/lib/novels/layout";
 import { GitConflict, type NovelsRepo } from "~/lib/novels/repo.server";
-import type { Viewer } from "~/lib/people.server";
+import { forbid, type Viewer } from "~/lib/people.server";
 import { openRoom, replaceRoom, saveRoom } from "~/lib/rooms.server";
-
-function forbid(): never {
-  throw new Response("Forbidden", { status: 403 });
-}
 
 /**
  * A new book: a project whose folder in the writing repository is `folder`. Nothing is written to Git. `madeBy` is

@@ -4,6 +4,7 @@
 // menu. The Owner's alone.
 
 import { Form, useNavigation } from "react-router";
+import { requireOwner } from "~/lib/people.server";
 import { PRICES } from "@dustinedwards/site-runtime/ai-engine";
 import { MODEL_IDS } from "@dustinedwards/site-runtime/anthropic";
 import { AiEngineSettings } from "capsomer/react/ai-engine-settings";
@@ -102,7 +103,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const env = getEnv(context);
   const viewer = getViewer(context);
   const form = await readForm(request);
-  if (!viewer.isOwner) throw new Response("Not found", { status: 404 });
+  requireOwner(viewer);
   const current = await readAiSettings(env.DB);
   // The head's menu posts one "quick" value: draft now, the API for some days, or back to the settings.
   const quick = String(form.get("quick") ?? "");

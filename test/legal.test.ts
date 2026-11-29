@@ -123,16 +123,17 @@ beforeEach(async () => {
 
 const as = (email: string) => siteAs(SLUG, email);
 
-async function seed(site: ReturnType<typeof fakeSite>, id: string, source: string) {
+async function write(
+  site: ReturnType<typeof fakeSite>,
+  id: string,
+  request: Parameters<typeof writeToSite>[4],
+) {
   const { viewer, project } = await as("owner@test.invalid");
-  const saved = await writeToSite(
-    connectedEnv(),
-    project,
-    viewer,
-    id,
-    { action: "save", source, expectedVersion: null },
-    site.fetch,
-  );
+  return writeToSite(connectedEnv(), project, viewer, id, request, site.fetch);
+}
+
+async function seed(site: ReturnType<typeof fakeSite>, id: string, source: string) {
+  const saved = await write(site, id, { action: "save", source, expectedVersion: null });
   if (!saved.ok) throw new Error(saved.message);
   return saved.version;
 }
@@ -143,16 +144,11 @@ const writes = (site: ReturnType<typeof fakeSite>) =>
 describe("a legal page written to the site", () => {
   it("is published with its shared sections filled in and its date stamped, through the real write path", async () => {
     const site = fakeSite();
-    const { viewer, project } = await as("owner@test.invalid");
     const version = await seed(site, "page.privacy", `${FRONT}Intro.\n\n<!-- shared:hosting -->\n`);
-    const published = await writeToSite(
-      connectedEnv(),
-      project,
-      viewer,
-      "page.privacy",
-      { action: "publish", expectedVersion: version },
-      site.fetch,
-    );
+    const published = await write(site, "page.privacy", {
+      action: "publish",
+      expectedVersion: version,
+    });
     expect(published.ok).toBe(true);
     // A publish with no text sends the stored text, so the stored text is what the draft save wrote.
     const doc = await site.adapter.content.get("page.privacy");
@@ -164,16 +160,12 @@ describe("a legal page written to the site", () => {
 
   it("stamps last_updated when the text sent with a publish changed", async () => {
     const site = fakeSite();
-    const { viewer, project } = await as("owner@test.invalid");
     const version = await seed(site, "page.privacy", `${FRONT}Intro.\n`);
-    const published = await writeToSite(
-      connectedEnv(),
-      project,
-      viewer,
-      "page.privacy",
-      { action: "publish", expectedVersion: version, source: `${FRONT}Changed.\n` },
-      site.fetch,
-    );
+    const published = await write(site, "page.privacy", {
+      action: "publish",
+      expectedVersion: version,
+      source: `${FRONT}Changed.\n`,
+    });
     expect(published.ok).toBe(true);
     expect(
       readKey(
@@ -185,7 +177,6 @@ describe("a legal page written to the site", () => {
 
   it("is refused at publish or schedule with a field missing, and the site hears no write after the seed", async () => {
     const site = fakeSite();
-    const { viewer, project } = await as("owner@test.invalid");
     const source =
       FRONT.replace('contact: "hello@example.test"\n', "") + "<!-- shared:hosting -->\n";
     const version = await seed(site, "page.privacy", source);
@@ -194,14 +185,11 @@ describe("a legal page written to the site", () => {
       { action: "publish" as const },
       { action: "schedule" as const, publishAt: "2999-01-01T00:00:00.000Z" },
     ]) {
-      const refused = await writeToSite(
-        connectedEnv(),
-        project,
-        viewer,
-        "page.privacy",
-        { ...request, expectedVersion: version, source },
-        site.fetch,
-      );
+      const refused = await write(site, "page.privacy", {
+        ...request,
+        expectedVersion: version,
+        source,
+      });
       expect(refused).toMatchObject({ ok: false, reason: "refused" });
     }
     expect(writes(site).length).toBe(before);
@@ -222,26 +210,17 @@ describe("PLANT: the page the site's data license names", () => {
   it("cannot be unpublished through Carrel, and the site hears nothing", async () => {
     expect(siteEntry("dustinedwards").keepPublic).toContain("page.terms");
     const site = fakeSite();
-    const { viewer, project } = await as("owner@test.invalid");
     const version = await seed(site, "page.terms", TERMS);
-    const published = await writeToSite(
-      connectedEnv(),
-      project,
-      viewer,
-      "page.terms",
-      { action: "publish", expectedVersion: version },
-      site.fetch,
-    );
+    const published = await write(site, "page.terms", {
+      action: "publish",
+      expectedVersion: version,
+    });
     if (!published.ok) throw new Error(published.message);
     const before = writes(site).length;
-    const result = await writeToSite(
-      connectedEnv(),
-      project,
-      viewer,
-      "page.terms",
-      { action: "unpublish", expectedVersion: published.version },
-      site.fetch,
-    );
+    const result = await write(site, "page.terms", {
+      action: "unpublish",
+      expectedVersion: published.version,
+    });
     expect(result).toMatchObject({ ok: false, reason: "refused" });
     expect(writes(site).length).toBe(before);
     expect((await site.adapter.content.get("page.terms"))?.status).toBe("published");
@@ -249,53 +228,30 @@ describe("PLANT: the page the site's data license names", () => {
 
   it("can have its wording changed, but not its path", async () => {
     const site = fakeSite();
-    const { viewer, project } = await as("owner@test.invalid");
     const version = await seed(site, "page.terms", TERMS);
-    const moved = await writeToSite(
-      connectedEnv(),
-      project,
-      viewer,
-      "page.terms",
-      {
-        action: "save",
-        source: TERMS.replace("path: /terms", "path: /legal"),
-        expectedVersion: version,
-      },
-      site.fetch,
-    );
+    const moved = await write(site, "page.terms", {
+      action: "save",
+      source: TERMS.replace("path: /terms", "path: /legal"),
+      expectedVersion: version,
+    });
     expect(moved).toMatchObject({ ok: false, reason: "refused" });
     expect((moved as { message: string }).message).toContain("/terms");
-    const reworded = await writeToSite(
-      connectedEnv(),
-      project,
-      viewer,
-      "page.terms",
-      {
-        action: "save",
-        source: TERMS.replace("The terms.", "Better terms."),
-        expectedVersion: version,
-      },
-      site.fetch,
-    );
+    const reworded = await write(site, "page.terms", {
+      action: "save",
+      source: TERMS.replace("The terms.", "Better terms."),
+      expectedVersion: version,
+    });
     expect(reworded.ok).toBe(true);
   });
 
   it("is guarded by id even when its legal_type is removed", async () => {
     const site = fakeSite();
-    const { viewer, project } = await as("owner@test.invalid");
     const version = await seed(site, "page.terms", TERMS);
-    const moved = await writeToSite(
-      connectedEnv(),
-      project,
-      viewer,
-      "page.terms",
-      {
-        action: "save",
-        source: TERMS.replace("legal_type: terms\n", "").replace("path: /terms", "path: /legal"),
-        expectedVersion: version,
-      },
-      site.fetch,
-    );
+    const moved = await write(site, "page.terms", {
+      action: "save",
+      source: TERMS.replace("legal_type: terms\n", "").replace("path: /terms", "path: /legal"),
+      expectedVersion: version,
+    });
     expect(moved).toMatchObject({ ok: false, reason: "refused" });
   });
 });

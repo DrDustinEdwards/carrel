@@ -23,7 +23,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { siteItems, voicePacks } from "~/db/schema";
 import type { ProjectRole } from "~/lib/content.server";
 import type { SiteProject } from "~/lib/projects.server";
-import { can } from "~/lib/roles";
+import { requireCan } from "~/lib/people.server";
 import { siteClient } from "~/lib/sites.server";
 import { splitSource } from "@drdustinedwards/site-helpers/frontmatter";
 import { normalizeNewlines } from "@drdustinedwards/site-helpers/text";
@@ -58,10 +58,6 @@ export type DraftCheck = {
   instruction: string | null;
 };
 
-function forbid(): never {
-  throw new Response("Forbidden", { status: 403 });
-}
-
 function strings(json: string): string[] {
   try {
     const value: unknown = JSON.parse(json);
@@ -90,7 +86,7 @@ function proseOf(source: string): string {
 }
 
 export async function readVoicePack(db: D1Database, project: ProjectRole): Promise<VoicePack> {
-  if (!can(project.role, "read")) forbid();
+  requireCan(project, "read");
   const row = await drizzle(db)
     .select()
     .from(voicePacks)
@@ -150,7 +146,7 @@ export async function buildVoicePack(
   fetcher?: typeof fetch,
   now = new Date(),
 ): Promise<VoicePack> {
-  if (!can(project.role, "read")) forbid();
+  requireCan(project, "read");
   const own = piecesOf((await readVoicePack(env.DB, project)).own);
   if (own.length) {
     await storeExcerpts(env.DB, project.id, own, now);
@@ -197,7 +193,7 @@ export async function saveVoiceGuide(
   input: { guide: string; own: string },
   now = new Date(),
 ) {
-  if (!can(project.role, "manage")) forbid();
+  requireCan(project, "manage");
   const own = normalizeNewlines(input.own).trim();
   const values = {
     guide: input.guide.trim(),

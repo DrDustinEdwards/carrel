@@ -17,7 +17,13 @@ import { getEnv, getViewer } from "~/lib/context";
 import { blocksToHtml, parseProse } from "~/lib/novels/export";
 import { parseFile } from "~/lib/novels/frontmatter";
 import { slugify } from "@drdustinedwards/site-helpers/slug";
-import { chapterOf, nextNumbered, readingOrder, titleFromSegment } from "~/lib/novels/layout";
+import {
+  chapterOf,
+  nextNumbered,
+  readingOrder,
+  nameFromFile,
+  titleFromSegment,
+} from "~/lib/novels/layout";
 import { can } from "~/lib/roles";
 import { readForm } from "~/lib/form.server";
 
@@ -48,7 +54,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       const header = f.meta.kind === "scene" ? f.meta.header : null;
       return {
         path: f.path,
-        name: titleFromSegment(f.path.split("/")[2]!.replace(/\.md$/, "")),
+        name: nameFromFile(f.path),
         header,
         words: f.words,
         flags: open.filter((o) => o.path === f.path).length,

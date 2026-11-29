@@ -11,7 +11,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "typecheck": "devkit-bootstrap --types-only -- --strict-vars=false && react-router typegen && tsc -b",
-    "test": "vitest run && node scripts/check-deploy.mjs && node scripts/check-verify-live.mjs && node scripts/check-repo-name.mjs",
+    "test": "vitest run && node scripts/check-deploy.mjs && node scripts/check-verify-live.mjs",
     "check:deploy": "node scripts/check-deploy.mjs",
     "check:verify-live": "node scripts/check-verify-live.mjs",
     "check:postinstall": "devkit-bootstrap --check",

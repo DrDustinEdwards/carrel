@@ -21,7 +21,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { aiSettings, docEdits, docLocks, manuscripts } from "~/db/schema";
 import { AiRefusal, emailDustin, type AiSession } from "~/lib/ai.server";
 import { carrelOrigin } from "~/lib/mcp/server";
-import type { Viewer } from "~/lib/people.server";
+import { requireOwner, type Viewer } from "~/lib/people.server";
 
 import { EXPORT_TYPES, saClient, type DocWrite } from "./service-account.server";
 
@@ -49,11 +49,6 @@ const CONTEXT = 40;
 export const BEFORE_LIMIT = 1_000_000;
 /** A stand-in for each character position taken by something that is not text (an image, a page break). */
 const OBJECT = "￼";
-
-/** Docs is the Owner's alone, as the manuscripts are (design section 3, "Roles"). */
-function requireOwner(viewer: Viewer): void {
-  if (!viewer.isOwner) throw new Response("Not found", { status: 404 });
-}
 
 type Run = {
   content?: string;
@@ -184,7 +179,6 @@ function collect(
   }
 }
 
-/** The ids of the Doc's suggestions still open. */
 export function openSuggestions(doc: GoogleDoc): Set<string> {
   return new Set(
     (doc.suggestions ?? [])
