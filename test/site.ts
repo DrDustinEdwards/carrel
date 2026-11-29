@@ -2,7 +2,7 @@
 // injected fetch at the configured origin. Carrel's code runs unchanged against it.
 
 import { createSiteApi, RefusedError, type SiteAdapter } from "@dustinedwards/site-api";
-import { memoryAdapter } from "@dustinedwards/site-api/testing";
+import { memoryAdapter, memoryLimiter } from "@dustinedwards/site-api/testing";
 import { RouterContextProvider } from "react-router";
 
 import { cloudflareContext, cspNonceContext, viewerContext } from "~/lib/context";
@@ -32,7 +32,7 @@ export function fakeSite<A extends SiteAdapter = ReturnType<typeof memoryAdapter
   const api = createSiteApi({
     adapter,
     key: SITE_KEY,
-    limiter: { limit: async () => ({ success: ++spent <= budget }) },
+    limiter: memoryLimiter(() => ++spent <= budget),
     log: () => {},
   });
   const requests: string[] = [];
