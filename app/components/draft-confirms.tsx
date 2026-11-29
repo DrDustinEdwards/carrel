@@ -1,7 +1,11 @@
-// The two questions the editor and a book file's page ask before a person's own leftover draft is deleted or put in
-// for everyone, one place so both pages ask the same thing (the server refuses both without `confirmed=1`).
+// A person's own leftover draft from before shared editing, on the editor and a book file's page: the banner offering
+// it and the two questions asked before it is deleted or put in for everyone, one place so both pages ask the same
+// thing (the server refuses both without `confirmed=1`).
 
+import { Banner } from "capsomer/react/banner";
+import { Button } from "capsomer/react/button";
 import { ConfirmDialog } from "capsomer/react/confirm-dialog";
+import { Time } from "capsomer/react/time";
 
 type Props = {
   open: boolean;
@@ -66,5 +70,43 @@ export function DraftConfirms({
       <PutDraftDialog {...ask("put-draft", "use-own-draft")} />
       <DropDraftDialog {...ask("drop-draft", "drop-own-draft")} />
     </>
+  );
+}
+
+export function OwnDraftBanner({
+  updatedAt,
+  busy,
+  ask,
+}: {
+  updatedAt: string;
+  busy: boolean;
+  ask: (subject: { kind: "put-draft" | "drop-draft" }, opener: HTMLElement) => void;
+}) {
+  return (
+    <Banner
+      tone="info"
+      title="You have a draft of your own from before shared editing"
+      actions={
+        <>
+          <Button
+            size="sm"
+            pending={busy}
+            onClick={(event) => ask({ kind: "put-draft" }, event.currentTarget)}
+          >
+            Put it in for everyone
+          </Button>
+          <Button
+            size="sm"
+            variant="quiet"
+            pending={busy}
+            onClick={(event) => ask({ kind: "drop-draft" }, event.currentTarget)}
+          >
+            Delete it
+          </Button>
+        </>
+      }
+    >
+      Saved <Time at={updatedAt} format="exact" />.
+    </Banner>
   );
 }

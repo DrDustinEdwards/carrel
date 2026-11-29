@@ -305,12 +305,12 @@ describe("the project flags list", () => {
     const owner = await viewerFor("owner@test.invalid");
     await (
       await import("~/lib/ai.server")
-    ).dismissItemFinding(
+    ).dismissFinding(
       testEnv.DB,
       await requireSiteProject(testEnv.DB, owner, SLUG, "publish"),
       owner,
-      "real-post",
       real,
+      "real-post",
     );
     const data = (await flagsLoader({
       params: { project: SLUG },
@@ -387,12 +387,10 @@ describe("the project flags list", () => {
   it("PLANT: the dismiss function refuses a non-Owner on its own, whatever route calls it", async () => {
     const proof = await flag("carrel-mcp-proof", "Proof flag");
     const editor = await viewerFor("editor@test.invalid");
-    const { dismissItemFinding } = await import("~/lib/ai.server");
+    const { dismissFinding } = await import("~/lib/ai.server");
     const project = await requireSiteProject(testEnv.DB, editor, SLUG, "read");
     expect(
-      await status(() =>
-        dismissItemFinding(testEnv.DB, project, editor, "carrel-mcp-proof", proof),
-      ),
+      await status(() => dismissFinding(testEnv.DB, project, editor, proof, "carrel-mcp-proof")),
     ).toBe(403);
     expect(
       await testEnv.DB.prepare("SELECT status FROM findings WHERE id = ?").bind(proof).first(),

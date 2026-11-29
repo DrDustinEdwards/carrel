@@ -162,20 +162,29 @@ export async function projectFlags(db: D1Database, project: ProjectRole): Promis
   return rows.map((r) => ({ ...r, onSite: r.title !== null }));
 }
 
-/** Checks and reviewers flag; a person decides. Dismissing clears a flag for publish, so it is the Owner's. */
-export async function dismissItemFinding(
+/**
+ * Checks and reviewers flag; a person decides. Dismissing clears a flag for publish or export, so it is the Owner's. With
+ * `itemId`, only a flag on that item.
+ */
+export async function dismissFinding(
   db: D1Database,
   project: ProjectRole,
   viewer: Viewer,
-  itemId: string,
   id: number,
+  itemId?: string,
   now = new Date(),
 ) {
   requireCan(project, "publish");
   const result = await drizzle(db)
     .update(findings)
     .set({ status: "dismissed", dismissedBy: viewer.id, dismissedAt: now.toISOString() })
-    .where(and(eq(findings.id, id), eq(findings.projectId, project.id), eq(findings.path, itemId)))
+    .where(
+      and(
+        eq(findings.id, id),
+        eq(findings.projectId, project.id),
+        itemId === undefined ? undefined : eq(findings.path, itemId),
+      ),
+    )
     .returning({ id: findings.id });
   if (result.length === 0) throw new Response("Not found", { status: 404 });
 }

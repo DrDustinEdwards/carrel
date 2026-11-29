@@ -10,7 +10,7 @@ import { useHydrated } from "capsomer/react/hooks";
 import { Alert, Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
-import { DraftConfirms } from "~/components/draft-confirms";
+import { DraftConfirms, OwnDraftBanner } from "~/components/draft-confirms";
 import { useMessage } from "capsomer/react/message";
 import { Panel } from "capsomer/react/panel";
 import {
@@ -48,7 +48,7 @@ import { WritingSurface } from "~/components/editor/writing-surface";
 import { routerRenderLink } from "capsomer/react/link";
 import { SiteBinder } from "~/components/writing/binder";
 import {
-  dismissItemFinding,
+  dismissFinding,
   itemFindings,
   lastAiPublication,
   listAiDrafts,
@@ -473,7 +473,7 @@ export async function action({
       if (!confirmationSatisfied(form)) throw confirmationRequired();
       const id = Number(form.get("flag"));
       if (!Number.isInteger(id)) throw new Response("Bad request", { status: 400 });
-      await dismissItemFinding(env.DB, project, viewer, itemId, id);
+      await dismissFinding(env.DB, project, viewer, id, itemId);
       return { intent, dismissed: id };
     }
     case "send-to-docs":
@@ -596,17 +596,9 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
   useTypingRecede();
 
   const editing = useRoomEditing(data);
-  const { room } = editing;
+  const { room, source, setSource } = editing;
   // The room's text when this person opened Publish; the publish is refused if it changed while the dialog was open.
   const shownAtPublish = useRef("");
-  const source = data.room ? room.source : data.source;
-  const setSource = (next: string) => {
-    const patched = room.setSource(next);
-    if (!patched.ok) say("Accept or reject the suggestions in that passage first.");
-  };
-  useEffect(() => {
-    if (room.notice) say(room.notice);
-  }, [room.notice, say]);
 
   // Reading only: no room (the site did not answer), or a role that suggests, whose changes the room marks.
   const readOnly = !data.room;
@@ -908,31 +900,7 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
           </Suspense>
         ) : null}
         {data.ownDraft && data.canEdit ? (
-          <Banner
-            tone="info"
-            title="You have a draft of your own from before shared editing"
-            actions={
-              <>
-                <Button
-                  size="sm"
-                  pending={busy}
-                  onClick={(event) => ask("put-draft", event.currentTarget)}
-                >
-                  Put it in for everyone
-                </Button>
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  pending={busy}
-                  onClick={(event) => ask("drop-draft", event.currentTarget)}
-                >
-                  Delete it
-                </Button>
-              </>
-            }
-          >
-            Saved <Time at={data.ownDraft.updatedAt} format="exact" />.
-          </Banner>
+          <OwnDraftBanner updatedAt={data.ownDraft.updatedAt} busy={busy} ask={asking.ask} />
         ) : null}
         {data.aiPublished && data.status === "published" ? (
           <Banner tone="info">

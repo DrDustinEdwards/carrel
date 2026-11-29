@@ -315,23 +315,6 @@ export async function listFindings(
     .all();
 }
 
-/** Checks flag; a person decides. Dismissing a flag clears it for export, so it is the Owner's call. */
-export async function dismissFinding(
-  db: D1Database,
-  project: BookProject,
-  viewer: Viewer,
-  id: number,
-  now = new Date(),
-) {
-  requireCan(project, "publish");
-  const result = await drizzle(db)
-    .update(findings)
-    .set({ status: "dismissed", dismissedBy: viewer.id, dismissedAt: now.toISOString() })
-    .where(and(eq(findings.id, id), eq(findings.projectId, project.id)))
-    .returning({ id: findings.id });
-  if (result.length === 0) throw new Response("Not found", { status: 404 });
-}
-
 export type BookRefresh = {
   files: number;
   read: number;

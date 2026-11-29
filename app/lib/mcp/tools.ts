@@ -170,6 +170,11 @@ export function outputSchemaOf(tool: Tool): JsonSchema {
     : tool.outputSchema;
 }
 
+const CURSOR = {
+  type: "string",
+  maxLength: 500,
+  description: "next_cursor from the previous page, to read the page after it.",
+};
 const PROJECT = { type: "string", description: "The project's slug, from carrel_list_projects." };
 const ITEM = {
   type: "string",
@@ -845,11 +850,7 @@ export const TOOLS: Tool[] = [
           maxLength: 200,
           description: "Words in the file name, alt or caption.",
         },
-        cursor: {
-          type: "string",
-          maxLength: 500,
-          description: "next_cursor from the previous page, to read the page after it.",
-        },
+        cursor: CURSOR,
       },
       required: ["project"],
       additionalProperties: false,
@@ -1002,11 +1003,7 @@ export const TOOLS: Tool[] = [
           maxLength: MAX.path,
           description: "Only the mentions of this post (its id).",
         },
-        cursor: {
-          type: "string",
-          maxLength: 500,
-          description: "next_cursor from the previous page, to read the page after it.",
-        },
+        cursor: CURSOR,
       },
       required: ["project"],
       additionalProperties: false,
