@@ -138,7 +138,6 @@ async function account(
   return row!.id;
 }
 
-/** Dustin's own X account: personal, so never automatic. */
 const personalX = (budget = 0) =>
   account("dustin-x", {
     platform: "x",

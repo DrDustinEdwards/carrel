@@ -9,11 +9,7 @@ import { useEffect } from "react";
 
 import type { RoomViewer } from "@dustinedwards/site-runtime/doc-room";
 
-/**
- * The page's loader data for the file: its room (null when none is started yet), its text and whether the room has unsaved
- * changes. `source` is the room's text, or the loader's while there is no room; `setSource` refuses a change inside a
- * suggestion and says so, and the room's notices are said on the page.
- */
+/** The page's loader data for the file: its room (null when none is started yet), its text and whether the room has unsaved changes. */
 export function useRoomEditing(data: {
   room: { path: string; viewer: RoomViewer; names: Record<string, string> } | null;
   source: string;

@@ -123,7 +123,6 @@ beforeEach(async () => {
 
 const as = (email: string) => siteAs(SLUG, email);
 
-/** A write as the Owner, through the real write path. */
 async function write(
   site: ReturnType<typeof fakeSite>,
   id: string,

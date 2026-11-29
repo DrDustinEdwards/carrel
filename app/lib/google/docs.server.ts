@@ -179,7 +179,6 @@ function collect(
   }
 }
 
-/** The ids of the Doc's suggestions still open. */
 export function openSuggestions(doc: GoogleDoc): Set<string> {
   return new Set(
     (doc.suggestions ?? [])

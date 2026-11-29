@@ -6,8 +6,6 @@
 // - an AI draft is saved beside the person's own draft, never over it or to the site;
 // - publish is the Owner's own sessions only, refused while any flag on the item is open, recorded
 //   as "published by <client> on <person>'s instruction", and emailed with links to undo it.
-//   It publishes the site's text as it stands or the session's own AI draft, first publications included,
-//   at once on Dustin's word in the conversation; the site keeps every earlier version.
 
 import { sendEmail } from "@dustinedwards/site-runtime/email";
 import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
@@ -32,10 +30,7 @@ import { publishTranscriptDraft, TranscriptRefusal } from "~/lib/transcripts.ser
 import { normalizeNewlines, wordCount } from "@drdustinedwards/site-helpers/text";
 
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-/**
- * An AI client acting for a person, known by the door it came through: the person the OAuth grant
- * belongs to, and the client that holds the grant (its CIMD name), credited on every change.
- */
+/** The person the OAuth grant belongs to, and the client holding it (its CIMD name), credited on every change. */
 export type AiSession = { viewer: Viewer; client: string };
 
 export class AiRefusal extends Error {
@@ -162,10 +157,7 @@ export async function projectFlags(db: D1Database, project: ProjectRole): Promis
   return rows.map((r) => ({ ...r, onSite: r.title !== null }));
 }
 
-/**
- * Checks and reviewers flag; a person decides. Dismissing clears a flag for publish or export, so it is the Owner's. With
- * `itemId`, only a flag on that item.
- */
+/** Checks and reviewers flag; a person decides. Dismissing clears a flag for publish or export, so it is the Owner's. */
 export async function dismissFinding(
   db: D1Database,
   project: ProjectRole,
@@ -347,7 +339,6 @@ export async function aiPublish(
   return publishPostNow(env, project, session, itemId, expectedVersion, opts);
 }
 
-/** Puts the post live now, with an AI draft's text when `aiDraftId` names one, then records and emails it. */
 async function publishPostNow(
   env: Env,
   project: SiteProject,
@@ -382,7 +373,6 @@ async function publishPostNow(
   );
   if (!outcome.ok) return { ok: false, message: outcome.message };
 
-  // The email goes out now; if it cannot, the record keeps the error and the health check reports it.
   const doc = await readDoc(env, project, itemId, opts.fetcher).catch(() => null);
   const title = doc?.title || itemId;
   const base = itemBase(opts.carrelOrigin, project, itemId);

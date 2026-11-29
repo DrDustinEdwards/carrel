@@ -1,6 +1,5 @@
-// A person's own leftover draft from before shared editing, on the editor and a book file's page: the banner offering
-// it and the two questions asked before it is deleted or put in for everyone, one place so both pages ask the same
-// thing (the server refuses both without `confirmed=1`).
+// A person's own leftover draft from before shared editing, offered and asked about the same way on the editor and a
+// book file's page (the server refuses a delete or a put-in without `confirmed=1`).
 
 import { Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
