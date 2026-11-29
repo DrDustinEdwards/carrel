@@ -46,7 +46,7 @@
     "@codemirror/view": "6.43.15",
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.69.0",
     "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v0.18.0",
-    "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v0.51.1",
+    "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#519936ac2f59640109724b589b5eaa429a501e1d",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.183.3",
     "@handlewithcare/prosemirror-suggest-changes": "0.1.8",
     "@lezer/highlight": "1.2.5",
