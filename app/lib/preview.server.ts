@@ -5,6 +5,7 @@
 import { buildPolicy } from "@dustinedwards/site-runtime/csp";
 import { SiteApiError } from "@dustinedwards/site-api/client";
 import { UPLOAD_HEADERS } from "@dustinedwards/site-runtime/headers";
+import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
 import { SiteNotConnected } from "~/lib/sites.server";
@@ -43,7 +44,7 @@ export function withSiteBase(html: string, siteOrigin: string): string {
 
 /** A line of plain text at the top of the page saying whose text this is, for a preview of something other than the person's own draft. */
 export function withLabel(html: string, label: string): string {
-  const note = `<p style="margin:0;padding:8px 12px;font:14px/1.4 system-ui,sans-serif;background:#fff3cd;color:#333;border-bottom:1px solid #d9c27a">${label.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</p>`;
+  const note = `<p style="margin:0;padding:8px 12px;font:14px/1.4 system-ui,sans-serif;background:#fff3cd;color:#333;border-bottom:1px solid #d9c27a">${escapeHtml(label)}</p>`;
   return /<body\b[^>]*>/i.test(html)
     ? html.replace(/<body\b[^>]*>/i, (body) => `${body}${note}`)
     : `${note}${html}`;
@@ -60,9 +61,8 @@ export function previewResponse(html: string, siteOrigin: string): Response {
 }
 
 export function previewFailure(message: string): Response {
-  const escaped = message.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   return new Response(
-    `<!doctype html><html><head><meta charset="utf-8"><title>Preview unavailable</title></head><body><h1>${escaped}</h1></body></html>`,
+    `<!doctype html><html><head><meta charset="utf-8"><title>Preview unavailable</title></head><body><h1>${escapeHtml(message)}</h1></body></html>`,
     {
       status: 200,
       headers: {

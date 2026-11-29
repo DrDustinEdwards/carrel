@@ -66,7 +66,7 @@ describe("the CSP report sink", () => {
 describe("the preview failure page", () => {
   it("puts its message in a heading", async () => {
     expect(await previewFailure("No site <here>").text()).toContain(
-      "<h1>No site &#60;here&#62;</h1>",
+      "<h1>No site &lt;here&gt;</h1>",
     );
   });
 });
