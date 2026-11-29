@@ -40,10 +40,7 @@ when the change is a permission. The fake site is `dustinedwards-info`, the fake
 
 ## 2. Drive the changed flow
 
-Write a short script in the session's scratchpad, never in the repo. Name each step
-the way a person would say it, act through roles and labels, and assert what the
-person should see afterward. Collect console errors and page errors, and keep a
-screenshot of the end state.
+Write the driver as devkit docs/verify.md says.
 
 ```js
 // <scratchpad>/drive.mjs: REPO=<repo> node drive.mjs http://127.0.0.1:5199
