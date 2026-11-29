@@ -114,6 +114,7 @@ async function account(
     kind?: "brand" | "personal";
     mode?: "auto" | "approval";
     budget?: number;
+    handle?: string;
   } = {},
 ) {
   const o = await owner();
@@ -122,7 +123,7 @@ async function account(
     name: key,
     platform: opts.platform ?? "bluesky",
     kind: opts.kind ?? "brand",
-    handle: `${key}.bsky.social`,
+    handle: opts.handle ?? `${key}.bsky.social`,
     projectId,
   });
   if (!created.ok) throw new Error(created.error);
@@ -136,6 +137,16 @@ async function account(
   });
   return row!.id;
 }
+
+/** Dustin's own X account: personal, so never automatic. */
+const personalX = (budget = 0) =>
+  account("dustin-x", {
+    platform: "x",
+    kind: "personal",
+    mode: "approval",
+    handle: "dustin",
+    budget,
+  });
 
 async function posts() {
   return (await socialOverview(testEnv.DB, await owner())).posts.map((p) => ({
@@ -531,19 +542,8 @@ describe("switches and caps", () => {
   });
 
   it("PLANT: the personal account is never automatic", async () => {
-    const o = await owner();
-    await createSocialAccount(testEnv.DB, o, {
-      key: "dustin-x",
-      name: "Dustin",
-      platform: "x",
-      kind: "personal",
-      handle: "dustin",
-      projectId,
-    });
-    const row = await testEnv.DB.prepare(
-      "SELECT id FROM social_accounts WHERE key = 'dustin-x'",
-    ).first<{ id: number }>();
-    expect(await setSwitches(testEnv.DB, o, row!.id, { mode: "auto" })).toMatchObject({
+    const id = await personalX();
+    expect(await setSwitches(testEnv.DB, await owner(), id, { mode: "auto" })).toMatchObject({
       ok: false,
     });
     await expect(
@@ -581,19 +581,8 @@ describe("switches and caps", () => {
   });
 
   it("holds an X post that would pass the month's budget, and signs the ones within it", async () => {
+    await personalX(250);
     const o = await owner();
-    await createSocialAccount(testEnv.DB, o, {
-      key: "dustin-x",
-      name: "Dustin",
-      platform: "x",
-      kind: "personal",
-      handle: "dustin",
-      projectId,
-    });
-    const row = await testEnv.DB.prepare(
-      "SELECT id FROM social_accounts WHERE key = 'dustin-x'",
-    ).first<{ id: number }>();
-    await setSwitches(testEnv.DB, o, row!.id, { enabled: true, monthlyBudgetMills: 250 });
     const world = fakeWorld();
     for (const n of [1, 2]) {
       await draftSocialPost(testEnv.DB, {

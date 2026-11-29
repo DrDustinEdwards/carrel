@@ -15,7 +15,7 @@ import { ColorLabelPill } from "capsomer/react/label-color-list";
 
 import { bookHead, listFiles, requireBookProject } from "~/lib/books.server";
 import { getEnv, getViewer } from "~/lib/context";
-import { chapterOf, readingOrder, titleFromSegment } from "~/lib/novels/layout";
+import { chapterOf, readingOrder, nameFromFile, titleFromSegment } from "~/lib/novels/layout";
 import { can } from "~/lib/roles";
 import { statusList } from "~/lib/writing.server";
 import { labelFor } from "capsomer/behavior/label-color-list";
@@ -44,7 +44,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     return {
       path: f.path,
       chapter: titleFromSegment(chapter),
-      name: titleFromSegment(f.path.split("/")[2]!.replace(/\.md$/, "")),
+      name: nameFromFile(f.path),
       // Index rows from before these keys carry none of them until the file is next read.
       status: header?.status ?? "",
       summary: header?.summary ?? "",

@@ -74,6 +74,7 @@ import {
   type MergePick as Pick,
 } from "capsomer/behavior/draft-compare";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
+import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { joinSource, splitSource } from "@drdustinedwards/site-helpers/frontmatter";
 import { type PostField, type SearchField } from "@dustinedwards/site-api/frontmatter";
 import { listSections } from "~/lib/legal.server";
@@ -89,6 +90,7 @@ import { transitionsFor } from "capsomer/publish-transition";
 import { PageHead } from "capsomer/react/page-head";
 import type { RoomViewer } from "@dustinedwards/site-runtime/doc-room";
 import { can } from "~/lib/roles";
+import { requireCan } from "~/lib/people.server";
 import {
   mergeRoom,
   openRoom,
@@ -424,7 +426,7 @@ export async function action({
     }
     case "merge": {
       // The picks are applied to the merge as it stands now, read again, never to text the browser sends.
-      if (!can(project.role, "edit")) throw new Response("Forbidden", { status: 403 });
+      requireCan(project, "edit");
       let picks: Pick[];
       try {
         picks = JSON.parse(String(form.get("picks") ?? "")) as Pick[];
@@ -649,7 +651,7 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
     try {
       await writeThrough("unpublish");
     } catch (error) {
-      return say(`Could not unpublish: ${error instanceof Error ? error.message : String(error)}`);
+      return say(`Could not unpublish: ${errorMessage(error)}`);
     }
     say(`Unpublished from ${data.project.site}.`, {
       undo: () => writeThrough("publish", { confirm: "first-publish" }),
@@ -1300,7 +1302,7 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
             });
             say(`Published to ${data.project.site}.`);
           } catch (error) {
-            say(`Could not publish: ${error instanceof Error ? error.message : String(error)}`);
+            say(`Could not publish: ${errorMessage(error)}`);
           }
         }}
       />

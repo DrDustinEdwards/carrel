@@ -18,7 +18,7 @@ import {
   readItemDraft,
   type ProjectRole,
 } from "~/lib/content.server";
-import type { Viewer } from "~/lib/people.server";
+import { forbid, type Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";
 import { can } from "~/lib/roles";
 import { siteClient } from "~/lib/sites.server";
@@ -35,10 +35,6 @@ export class TranscriptRefusal extends Error {
     super(message);
     this.name = "TranscriptRefusal";
   }
-}
-
-function forbid(): never {
-  throw new Response("Forbidden", { status: 403 });
 }
 
 const KEPT_CLIENT = "Carrel";

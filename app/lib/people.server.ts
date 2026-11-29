@@ -210,6 +210,19 @@ export async function requireAction(
 ): Promise<Role> {
   const role = await roleOn(db, viewer, projectId);
   if (role === null) throw new Response("Not found", { status: 404 });
-  if (!can(role, action)) throw new Response("Forbidden", { status: 403 });
+  requireCan({ role }, action);
   return role;
+}
+
+export function forbid(): never {
+  throw new Response("Forbidden", { status: 403 });
+}
+
+export function requireCan(project: { role: Role | null }, action: Action): void {
+  if (!can(project.role, action)) forbid();
+}
+
+/** An Owner-only page or tool answers anyone else as if it did not exist. */
+export function requireOwner(viewer: Viewer): void {
+  if (!viewer.isOwner) throw new Response("Not found", { status: 404 });
 }

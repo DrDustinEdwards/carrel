@@ -12,7 +12,7 @@ import { drizzle } from "drizzle-orm/d1";
 
 import { findings, siteItems } from "~/db/schema";
 import { getEnv, getViewer } from "~/lib/context";
-import { visibleProjects } from "~/lib/people.server";
+import { forbid, visibleProjects } from "~/lib/people.server";
 
 import type { Route } from "./+types/sites";
 
@@ -23,7 +23,7 @@ export function meta() {
 export async function loader({ context }: Route.LoaderArgs) {
   const env = getEnv(context);
   const viewer = getViewer(context);
-  if (!viewer.isOwner) throw new Response("Forbidden", { status: 403 });
+  if (!viewer.isOwner) forbid();
   const sites = (await visibleProjects(env.DB, viewer)).filter((p) => p.kind === "site");
   const ids = sites.map((s) => s.id);
   const d = drizzle(env.DB);

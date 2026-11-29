@@ -7,9 +7,8 @@ import { and, eq, ne } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { drafts, itemDrafts, rooms } from "~/db/schema";
-import type { Viewer } from "~/lib/people.server";
+import { requireCan, type Viewer } from "~/lib/people.server";
 import type { ProjectRole } from "~/lib/content.server";
-import { can } from "~/lib/roles";
 import { readKey, splitSource } from "@drdustinedwards/site-helpers/frontmatter";
 
 export type Waiting = {
@@ -32,7 +31,7 @@ export async function waitingWork(
   project: ProjectRole,
   viewer: Viewer,
 ): Promise<Waiting[]> {
-  if (!can(project.role, "read")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "read");
   const d = drizzle(db);
   const [ai, own, shared] = await Promise.all([
     d

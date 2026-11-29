@@ -6,11 +6,11 @@ import type { Revision } from "@dustinedwards/site-api";
 import { SiteApiError } from "@dustinedwards/site-api/client";
 
 import type { SiteProject } from "~/lib/projects.server";
-import { can } from "~/lib/roles";
+import { requireCan } from "~/lib/people.server";
 import { siteClient } from "~/lib/sites.server";
 
 function requireRead(project: { role: SiteProject["role"] }) {
-  if (!can(project.role, "read")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "read");
 }
 
 /** A 404 from the site means it does not hold that item or version; every other failure is the caller's to show. */

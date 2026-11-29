@@ -18,7 +18,7 @@ import {
 } from "~/db/schema";
 import { draftOf } from "~/lib/content.server";
 import { AiRefusal, type AiSession } from "~/lib/ai.server";
-import type { Viewer } from "~/lib/people.server";
+import { requireCan, type Viewer } from "~/lib/people.server";
 import { projectBySlug } from "~/lib/projects.server";
 import { can, type Action, type Role } from "~/lib/roles";
 import { checkNovelFile, fingerprints, type BookContext, type Finding } from "~/lib/novels/checks";
@@ -44,14 +44,6 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import { isoDay } from "@drdustinedwards/site-helpers/xml";
 
 export type BookProject = { id: number; slug: string; name: string; book: string; role: Role };
-
-function forbid(): never {
-  throw new Response("Forbidden", { status: 403 });
-}
-
-function requireCan(project: BookProject, action: Action) {
-  if (!can(project.role, action)) forbid();
-}
 
 export async function requireBookProject(
   db: D1Database,

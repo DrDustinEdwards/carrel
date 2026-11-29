@@ -16,9 +16,8 @@ import {
   type SharedSection,
 } from "~/lib/legal";
 import { splitSource } from "@drdustinedwards/site-helpers/frontmatter";
-import type { Viewer } from "~/lib/people.server";
+import { requireCan, type Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";
-import { can } from "~/lib/roles";
 import { siteEntry } from "~/lib/sites.server";
 import { normalizeNewlines } from "@drdustinedwards/site-helpers/text";
 import { isoDay } from "@drdustinedwards/site-helpers/xml";
@@ -47,7 +46,7 @@ export async function saveSection(
   viewer: Viewer,
   input: { key: string; title: string; body: string },
 ): Promise<SectionOutcome> {
-  if (!can(project.role, "manage")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "manage");
   const key = input.key.trim();
   const title = input.title.trim();
   const body = normalizeNewlines(input.body).trim();
@@ -78,7 +77,7 @@ export async function deleteSection(
   project: { role: SiteProject["role"] },
   key: string,
 ): Promise<void> {
-  if (!can(project.role, "manage")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "manage");
   await drizzle(db).delete(legalSections).where(eq(legalSections.key, key));
 }
 

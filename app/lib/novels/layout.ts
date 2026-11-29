@@ -104,8 +104,8 @@ export type Meta =
   | { kind: "book"; entry: BookEntry }
   | { kind: "outline" | "note" };
 
-/** The name a bible file stands for when its header gives none: its file name. */
-function nameFromFile(path: string): string {
+/** A file's name as a title: "02-the-letter.md" to "The letter". A bible file's name when its header gives none. */
+export function nameFromFile(path: string): string {
   const file = path.split("/").pop()!.replace(/\.md$/, "");
   return titleFromSegment(file);
 }

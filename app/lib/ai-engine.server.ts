@@ -35,7 +35,7 @@ import { saveAiDraft } from "~/lib/ai.server";
 import { placeChapters, parseTranscript } from "~/lib/transcript";
 import { readDoc, readDraft } from "~/lib/content.server";
 import { d1FireStore } from "~/lib/social/routine.server";
-import type { Viewer } from "~/lib/people.server";
+import { requireOwner, type Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";
 import { socialFieldsOf } from "~/lib/seo-checks";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
@@ -224,7 +224,7 @@ export async function saveAiSettings(
   viewer: Viewer,
   input: unknown,
 ): Promise<EngineSettings> {
-  if (!viewer.isOwner) throw new Response("Not found", { status: 404 });
+  requireOwner(viewer);
   const settings = normalizeSettings(input) as EngineSettings;
   // The model per job rides in the same row; site-runtime's settings do not know it. So does the Docs email setting
   // (docs.server.ts), which is saved on its own page and kept as it is here.

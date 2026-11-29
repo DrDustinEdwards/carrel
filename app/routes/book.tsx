@@ -29,8 +29,15 @@ import {
 } from "~/lib/books.server";
 import { getEnv, getViewer } from "~/lib/context";
 import { slugify } from "@drdustinedwards/site-helpers/slug";
-import { chapterOf, nextNumbered, readingOrder, titleFromSegment } from "~/lib/novels/layout";
+import {
+  chapterOf,
+  nextNumbered,
+  readingOrder,
+  nameFromFile,
+  titleFromSegment,
+} from "~/lib/novels/layout";
 import { can } from "~/lib/roles";
+import { requireCan } from "~/lib/people.server";
 import { reorderBook } from "~/lib/binder.server";
 import { parseOrder } from "~/lib/writing/binder";
 import { statusList } from "~/lib/writing.server";
@@ -95,7 +102,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     chapter.flags += n;
     chapter.scenes.push({
       path: file.path,
-      name: titleFromSegment(file.path.split("/")[2]!.replace(/\.md$/, "")),
+      name: nameFromFile(file.path),
       // An index row from before the status key reads as no status until its next save or refresh.
       status: header?.status ?? "",
       pov: header?.pov ?? "",
@@ -164,7 +171,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   }
 
   // Starting a file only opens the editor on it; nothing reaches Git until the first Save.
-  if (!can(project.role, "edit")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "edit");
   const name = String(form.get("name") ?? "").trim();
   const slug = slugify(name, { max: 60 });
   if (!slug)

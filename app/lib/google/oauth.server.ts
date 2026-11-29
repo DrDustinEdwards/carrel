@@ -10,7 +10,7 @@ import { base64url } from "@dustinedwards/site-runtime/encoding";
 import { keyringFromEnv, open, seal, type Keyring } from "@dustinedwards/site-runtime/secret-box";
 
 import { googleOauthStates, googleTokens } from "~/db/schema";
-import type { Viewer } from "~/lib/people.server";
+import { forbid, type Viewer } from "~/lib/people.server";
 
 import { GOOGLE_TOKEN_URL, GoogleNotConnected } from "./service-account.server";
 import { timedFetch } from "@dustinedwards/site-runtime/http";
@@ -63,11 +63,6 @@ async function configured(env: Env) {
   return c;
 }
 
-/** Dustin's grant is his alone: Send to Docs sends outside Carrel, the Owner's action. */
-function requireOwner(viewer: Viewer) {
-  if (!viewer.isOwner) throw new Response("Forbidden", { status: 403 });
-}
-
 /** Where Google sends the browser back: the browser door's own origin. */
 function redirectUri(origin: string): string {
   return `${origin}/auth/google/callback`;
@@ -79,7 +74,8 @@ export async function startAuth(
   origin: string,
   now = new Date(),
 ): Promise<string> {
-  requireOwner(viewer);
+  // Dustin's grant is his alone: Send to Docs sends outside Carrel, the Owner's action.
+  if (!viewer.isOwner) forbid();
   const { clientId } = await configured(env);
   const state = base64url(crypto.getRandomValues(new Uint8Array(24)));
   const d = drizzle(env.DB);
@@ -116,7 +112,7 @@ export async function finishAuth(
   fetcher: Fetch = timedFetch,
   now = new Date(),
 ) {
-  requireOwner(viewer);
+  if (!viewer.isOwner) forbid();
   const { clientId, clientSecret, ring } = await configured(env);
   const d = drizzle(env.DB);
   const state = params.get("state") ?? "";

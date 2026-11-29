@@ -23,7 +23,7 @@ import {
   type ProjectRole,
   type WriteOutcome,
 } from "~/lib/content.server";
-import type { Viewer } from "~/lib/people.server";
+import { requireCan, type Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";
 import { can } from "~/lib/roles";
 import { siteEntry } from "~/lib/sites.server";
@@ -59,7 +59,7 @@ export async function itemFindings(
   project: ProjectRole,
   itemId: string,
 ): Promise<ItemFinding[]> {
-  if (!can(project.role, "read")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "read");
   return drizzle(db)
     .select({
       id: findings.id,
@@ -135,7 +135,7 @@ export type ProjectFlag = ItemFinding & { itemId: string; title: string | null; 
  * Carrel's index of the site has the item.
  */
 export async function projectFlags(db: D1Database, project: ProjectRole): Promise<ProjectFlag[]> {
-  if (!can(project.role, "read")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "read");
   const rows = await drizzle(db)
     .select({
       id: findings.id,
@@ -171,7 +171,7 @@ export async function dismissItemFinding(
   id: number,
   now = new Date(),
 ) {
-  if (!can(project.role, "publish")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "publish");
   const result = await drizzle(db)
     .update(findings)
     .set({ status: "dismissed", dismissedBy: viewer.id, dismissedAt: now.toISOString() })

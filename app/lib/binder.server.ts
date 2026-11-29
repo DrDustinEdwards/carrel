@@ -11,8 +11,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { bookFiles, bookMoves } from "~/db/schema";
 import { listFiles, recheck, type BookProject } from "~/lib/books.server";
 import { GitConflict, type NovelsRepo } from "~/lib/novels/repo.server";
-import type { Viewer } from "~/lib/people.server";
-import { can } from "~/lib/roles";
+import { requireCan, type Viewer } from "~/lib/people.server";
 import { planRenames, type ChapterOrder, type Rename } from "~/lib/writing/binder";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { logEvent } from "@dustinedwards/site-runtime/log";
@@ -39,7 +38,7 @@ export async function reorderBook(
   viewer: Viewer,
   desired: ChapterOrder[],
 ): Promise<ReorderResult> {
-  if (!can(project.role, "edit")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "edit");
   const files = await listFiles(db, project);
   const plan = planRenames(
     files.map((f) => f.path),

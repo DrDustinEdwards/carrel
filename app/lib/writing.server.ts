@@ -7,8 +7,7 @@ import { drizzle } from "drizzle-orm/d1";
 
 import { authorship, statusLabels, untypedWords, writingGoals } from "~/db/schema";
 import type { BookProject } from "~/lib/books.server";
-import type { Viewer } from "~/lib/people.server";
-import { can } from "~/lib/roles";
+import { requireCan, type Viewer } from "~/lib/people.server";
 import {
   DEFAULT_GOAL,
   parseWritingDays,
@@ -20,16 +19,12 @@ import { cleanLabels, type ColorLabel } from "capsomer/behavior/label-color-list
 
 import { STARTING_STATUSES } from "~/lib/writing/status";
 
-function forbid(): never {
-  throw new Response("Forbidden", { status: 403 });
-}
-
 /** The project's list, or the starting list for books while it has none of its own. */
 export async function statusList(
   db: D1Database,
   project: BookProject,
 ): Promise<{ labels: ColorLabel[]; edited: boolean }> {
-  if (!can(project.role, "read")) forbid();
+  requireCan(project, "read");
   const rows = await drizzle(db)
     .select({ label: statusLabels.label, color: statusLabels.color })
     .from(statusLabels)
@@ -46,7 +41,7 @@ export async function saveStatusList(
   project: BookProject,
   rows: { label: string; color: string | number }[],
 ) {
-  if (!can(project.role, "edit")) forbid();
+  requireCan(project, "edit");
   const clean = cleanLabels(rows);
   if (!clean.ok) return clean;
   await db.batch([
@@ -67,7 +62,7 @@ export async function readGoal(
   project: BookProject,
   viewer: Viewer,
 ): Promise<Goal> {
-  if (!can(project.role, "read")) forbid();
+  requireCan(project, "read");
   const row = await drizzle(db)
     .select()
     .from(writingGoals)
@@ -91,7 +86,7 @@ export async function saveGoal(
   viewer: Viewer,
   input: { mode: string; dailyTarget: string; writingDays: string[]; allowNegative: boolean },
 ) {
-  if (!can(project.role, "edit")) forbid();
+  requireCan(project, "edit");
   const mode = input.mode === "deadline" ? "deadline" : "daily";
   const raw = input.dailyTarget.replace(/[,_\s]/g, "");
   const dailyTarget = raw === "" ? null : Number(raw);
@@ -182,7 +177,7 @@ export async function progressEntries(
   viewer: Viewer,
   now = new Date(),
 ): Promise<SaveEntry[]> {
-  if (!can(project.role, "read")) forbid();
+  requireCan(project, "read");
   // A day more than the horizon, so the oldest local day is whole in any zone.
   const since = new Date(now.getTime() - (STREAK_HORIZON_DAYS + 1) * 86_400_000).toISOString();
   const rows = await drizzle(db)

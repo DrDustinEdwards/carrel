@@ -21,7 +21,7 @@ import { Link, ButtonLink } from "capsomer/react/link";
 import { TabsNav } from "capsomer/react/tabs";
 
 import { getEnv, getViewer } from "~/lib/context";
-import { visibleProjects } from "~/lib/people.server";
+import { requireOwner, visibleProjects } from "~/lib/people.server";
 import { routineConfig } from "~/lib/social/routine.server";
 import {
   createSocialAccount,
@@ -50,7 +50,7 @@ type Tab = (typeof TABS)[number]["id"];
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = getEnv(context);
   const viewer = getViewer(context);
-  if (!viewer.isOwner) throw new Response("Not found", { status: 404 });
+  requireOwner(viewer);
   const { accounts, posts, runs } = await socialOverview(env.DB, viewer);
   const routine = routineConfig(env);
   return {

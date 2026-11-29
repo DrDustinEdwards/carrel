@@ -12,7 +12,7 @@ import { authorship, people } from "~/db/schema";
 import { formerPaths, movesOf } from "~/lib/binder.server";
 import type { BookProject } from "~/lib/books.server";
 import type { NovelsRepo } from "~/lib/novels/repo.server";
-import { can } from "~/lib/roles";
+import { requireCan } from "~/lib/people.server";
 import { coauthorsOf, withOthers } from "~/lib/rooms.server";
 import { plural } from "@drdustinedwards/site-helpers/text";
 
@@ -38,7 +38,7 @@ export async function bookVersions(
   project: BookProject,
   path: string,
 ): Promise<{ versions: BookVersion[]; gitError: string | null }> {
-  if (!can(project.role, "read")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "read");
   const paths = await formerPaths(db, project.id, path);
   const d = drizzle(db);
   const saves = await d
@@ -130,6 +130,6 @@ export async function readVersion(
   project: BookProject,
   version: BookVersion,
 ): Promise<string | null> {
-  if (!can(project.role, "read")) throw new Response("Forbidden", { status: 403 });
+  requireCan(project, "read");
   return (await repo.readAt(`${project.book}/${version.path}`, version.version))?.source ?? null;
 }

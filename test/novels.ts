@@ -8,6 +8,8 @@ import { gitBlobSha } from "@dustinedwards/devkit/github";
 
 import { githubRepo, type NovelsRepo } from "~/lib/novels/repo.server";
 
+import { rsaPair } from "./google";
+
 export const TOKEN = "ghs_test_installation_token";
 
 function toBase64(text: string): string {
@@ -302,16 +304,7 @@ function derLen(bytes: Uint8Array, at: number): [number, number] {
 
 /** An RSA key pair, with the private key in PKCS#1 form, the way GitHub hands out App keys. */
 export async function githubStyleKey() {
-  const pair = (await crypto.subtle.generateKey(
-    {
-      name: "RSASSA-PKCS1-v1_5",
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: "SHA-256",
-    },
-    true,
-    ["sign", "verify"],
-  )) as CryptoKeyPair;
+  const pair = await rsaPair();
   const pkcs8 = new Uint8Array(
     (await crypto.subtle.exportKey("pkcs8", pair.privateKey)) as ArrayBuffer,
   );

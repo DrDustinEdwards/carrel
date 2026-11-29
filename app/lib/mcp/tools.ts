@@ -33,7 +33,6 @@ import {
   CARREL_FOLDER,
   createGoogleDoc,
   listManuscripts,
-  requireOwner,
   refreshManuscripts,
 } from "~/lib/google/drive.server";
 import {
@@ -62,7 +61,7 @@ import {
   setMediaAlt,
 } from "~/lib/media.server";
 import { searchItemsPage } from "~/lib/index.server";
-import { visibleProjects } from "~/lib/people.server";
+import { requireOwner, visibleProjects } from "~/lib/people.server";
 import {
   briefOf,
   buildVoicePack,

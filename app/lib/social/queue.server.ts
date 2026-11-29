@@ -15,7 +15,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte } from "drizzl
 import { drizzle } from "drizzle-orm/d1";
 
 import { socialAccounts, socialEvents, socialPosts, socialRoutineRuns } from "~/db/schema";
-import type { Viewer } from "~/lib/people.server";
+import { requireOwner, type Viewer } from "~/lib/people.server";
 import { packExcerpts } from "~/lib/voice.server";
 
 import { lintPost } from "./lint";
@@ -39,10 +39,6 @@ const ROUTINE_DAILY_CAP = 3;
 const NIGHTLY_HOUR_UTC = 8;
 
 const DEFAULT_TEMPLATE = "New: {title}. {summary} {link}";
-
-function requireOwner(viewer: Viewer) {
-  if (!viewer.isOwner) throw new Response("Not found", { status: 404 });
-}
 
 export type AccountInput = {
   key: string;
