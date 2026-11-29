@@ -119,6 +119,16 @@
 			{
 				"name": "TOOL_CALL_LOG",
 				"class_name": "ToolCallLog"
+			},
+			// One lease per cron job (site-runtime's CronLock): a trigger and run_job never run a job at once.
+			{
+				"name": "CRON_LOCK",
+				"class_name": "CronLock"
+			},
+			// The fallback alarm that reruns a quarter-hour job whose trigger missed (site-runtime's tickerFor).
+			{
+				"name": "CRON_TICKER",
+				"class_name": "CronTicker"
 			}
 		]
 	},
@@ -130,6 +140,10 @@
 		{
 			"tag": "v2-mcp-door",
 			"new_sqlite_classes": ["RateLimiter", "ToolCallLog"]
+		},
+		{
+			"tag": "v3-cron-lock",
+			"new_sqlite_classes": ["CronLock", "CronTicker"]
 		}
 	],
 	// The AI door's CSP report sink (workers/csp-report.ts): at most 60 report requests a minute from one

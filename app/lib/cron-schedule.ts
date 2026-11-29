@@ -5,7 +5,7 @@
 
 import { BACKUP_CRON } from "~/lib/backup-checks";
 
-const QUARTER_HOUR_CRON = "*/15 * * * *";
+export const QUARTER_HOUR_CRON = "*/15 * * * *";
 
 export type JobName =
   | "health"
