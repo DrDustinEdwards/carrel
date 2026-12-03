@@ -632,15 +632,15 @@ describe("tightened registration", () => {
     }
   });
 
-  it("a client asking for a grant beyond the code and refresh grants is refused (by the provider)", async () => {
-    expect(
-      (
-        await register({
-          redirect_uris: [GROK_CALLBACK],
-          grant_types: ["authorization_code", "client_credentials"],
-        })
-      ).status,
-    ).toBe(400);
+  it("a client asking for client_credentials is registered without it, and the implicit flow is still refused", async () => {
+    const asked = await register({
+      redirect_uris: [GROK_CALLBACK],
+      grant_types: ["authorization_code", "client_credentials"],
+    });
+    expect(asked.status).toBe(201);
+    expect(((await asked.json()) as { grant_types: string[] }).grant_types).toEqual([
+      "authorization_code",
+    ]);
     expect(
       (await register({ redirect_uris: [GROK_CALLBACK], response_types: ["token"] })).status,
     ).toBe(400);
