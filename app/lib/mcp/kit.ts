@@ -5,6 +5,7 @@
 import { addFinding, AiRefusal, type AiSession } from "~/lib/ai.server";
 import { requireBookProject } from "~/lib/books.server";
 import type { ProjectRole } from "~/lib/content.server";
+import { requireSiteProject } from "~/lib/projects.server";
 import type { Action } from "~/lib/roles";
 
 export type ToolDeps = { fetcher?: typeof fetch; carrelOrigin: string };
@@ -162,4 +163,17 @@ export async function flag(
     excerpt: str(args, "excerpt", { optional: true, max: MAX.excerpt }) || null,
   });
   return { flagged: true, findingId: added.id, alreadyFlagged: added.duplicate };
+}
+
+export const PROJECT = {
+  type: "string",
+  description: "The project's slug, from carrel_list_projects.",
+};
+export const ITEM = {
+  type: "string",
+  description: "The post's id (its slug on the site), from carrel_search_items.",
+};
+
+export async function project(ctx: ToolContext, args: Record<string, unknown>, action: Action) {
+  return requireSiteProject(ctx.env.DB, ctx.session.viewer, str(args, "project"), action);
 }

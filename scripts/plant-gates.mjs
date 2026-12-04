@@ -54,21 +54,21 @@ const PLANTS = [
   },
   {
     gate: "tests",
-    file: "app/lib/ai.server.ts",
+    file: "app/lib/ai-publish.server.ts",
     find: 'if (!session.viewer.isOwner || project.role !== "owner")\n    throw new AiRefusal',
     replace: "if (false)\n    throw new AiRefusal",
     label: "publish no longer Owner-only",
   },
   {
     gate: "tests",
-    file: "app/lib/ai.server.ts",
+    file: "app/lib/ai-publish.server.ts",
     find: "  if (open.length > 0) {",
     replace: "  if (false) {",
     label: "publish no longer refused while a flag is open",
   },
   {
     gate: "tests",
-    file: "app/lib/ai.server.ts",
+    file: "app/lib/ai-publish.server.ts",
     find: "  if (draft.baseVersion !== expectedVersion) {",
     replace: "    if (false) {",
     label: "an AI draft from an older version may be published over newer text",
@@ -222,7 +222,7 @@ const PLANTS = [
   },
   {
     gate: "tests",
-    file: "app/lib/mcp/tools.ts",
+    file: "app/lib/mcp/publish-tools.ts",
     find: "Open world: the public site.\n    annotations: { ...WRITE_SITE, destructiveHint: true },",
     replace: "Open world: the public site.\n    annotations: WRITE_SITE,",
     label: "publish no longer marked destructive",
@@ -250,7 +250,7 @@ const PLANTS = [
   },
   {
     gate: "roles",
-    file: "app/lib/mcp/tools.ts",
+    file: "app/lib/mcp/publish-tools.ts",
     find: '    run: async (args, ctx) => {\n      const p = await project(ctx, args, "read");\n      if (args.transcript_draft_id',
     replace:
       '    run: async (args, ctx) => {\n      if (!ctx.session.viewer.isOwner) throw new AiRefusal("planted");\n      const p = await project(ctx, args, "read");\n      if (args.transcript_draft_id',

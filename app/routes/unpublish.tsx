@@ -11,7 +11,7 @@ import { PageHead } from "capsomer/react/page-head";
 
 import { ActionResult } from "~/components/action-result";
 import { ItemStatus } from "~/components/item-status";
-import { lastAiPublication, publishedByLine } from "~/lib/ai.server";
+import { lastAiPublication, publishedByLine } from "~/lib/ai-publish.server";
 import { mayPublishItem, readDoc, writeToSite } from "~/lib/content.server";
 import { getEnv, getViewer } from "~/lib/context";
 import { requireSiteProject } from "~/lib/projects.server";

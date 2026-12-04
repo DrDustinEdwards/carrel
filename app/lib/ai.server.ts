@@ -4,32 +4,22 @@
 // - an AI session is an AI client acting for a person, known by the door it came through;
 // - a reviewer (another company's agent) reads and flags, and never writes text or publishes;
 // - an AI draft is saved beside the person's own draft, never over it or to the site;
-// - publish is the Owner's own sessions only, refused while any flag on the item is open, recorded
-//   as "published by <client> on <person>'s instruction", and emailed with links to undo it.
+// - publish and unpublish are the Owner's own sessions only (ai-publish.server.ts).
 
 import { sendEmail } from "@dustinedwards/site-runtime/email";
-import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 
-import { changes, findings, itemDrafts, people, siteItems } from "~/db/schema";
-import {
-  listItemDrafts,
-  readDoc,
-  readItemDraft,
-  writeToSite,
-  type ProjectRole,
-  type WriteOutcome,
-} from "~/lib/content.server";
+import { findings, itemDrafts, siteItems } from "~/db/schema";
+import { listItemDrafts, readDoc, readItemDraft, type ProjectRole } from "~/lib/content.server";
 import { requireCan, type Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";
 import { can } from "~/lib/roles";
-import { siteEntry } from "~/lib/sites.server";
 import { draftForEvent, draftSocialPost } from "~/lib/social/queue.server";
-import { publishTranscriptDraft, TranscriptRefusal } from "~/lib/transcripts.server";
 import { normalizeNewlines, wordCount } from "@drdustinedwards/site-helpers/text";
 
-import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
+import { errorMessage } from "@dustinedwards/site-runtime/log";
 /** The person the OAuth grant belongs to, and the client holding it (its CIMD name), credited on every change. */
 export type AiSession = { viewer: Viewer; client: string };
 
@@ -263,160 +253,6 @@ export async function readAiDraft(
   };
 }
 
-export type AiPublishResult =
-  | { ok: true; version: string; changeId: string; emailed: boolean }
-  | { ok: false; message: string };
-
-/**
- * The line the record, the email and the editor all use, naming the person whose instruction it was by
- * their first name, so a co-owner's publish never reads as Dustin's.
- */
-export function publishedByLine(client: string, person: string): string {
-  return `Published by ${client} on ${person.trim().split(/\s+/)[0] || person}'s instruction.`;
-}
-
-/** What refuses any AI publish, a post's or a transcript's, before the site is asked anything. */
-async function refuseAiPublish(
-  env: Env,
-  project: SiteProject,
-  session: AiSession,
-  itemId: string,
-): Promise<void> {
-  if (session.viewer.isReviewer) throw new AiRefusal("A reviewer never publishes.");
-  // Owner only, whatever a shared person's role: decision 2a gives publish to Dustin's sessions alone.
-  if (!session.viewer.isOwner || project.role !== "owner")
-    throw new AiRefusal("Only the Owner's own sessions may publish.");
-  const open = (await itemFindings(env.DB, project, itemId)).filter((f) => f.status === "open");
-  if (open.length > 0) {
-    throw new AiRefusal(
-      `Publish is refused while ${open.length} flag${open.length === 1 ? " is" : "s are"} open on this post: ${open
-        .map((f) => f.message)
-        .join(" | ")} Dustin fixes the text or dismisses each flag in Carrel first.`,
-    );
-  }
-}
-
-/** The text of one of this person's AI drafts, refused unless it was written from `expectedVersion`. */
-async function aiDraftSource(
-  db: D1Database,
-  project: SiteProject,
-  viewer: Viewer,
-  itemId: string,
-  aiDraftId: number,
-  expectedVersion: string,
-): Promise<string> {
-  const draft = await readAiDraft(db, project, viewer, itemId, aiDraftId).catch(() => null);
-  if (!draft)
-    throw new AiRefusal(`There is no AI draft ${aiDraftId} of ${itemId} from your sessions.`);
-  if (draft.baseVersion !== expectedVersion) {
-    throw new AiRefusal(
-      `AI draft ${aiDraftId} was written from version ${draft.baseVersion ?? "(none)"}, not ${expectedVersion}. Read the post again and save a new draft from the current version.`,
-    );
-  }
-  return draft.source;
-}
-
-const itemBase = (origin: string, project: SiteProject, itemId: string) =>
-  `${origin}/p/${encodeURIComponent(project.slug)}/e/${encodeURIComponent(itemId)}`;
-
-/**
- * An AI session's publish of the item at `expectedVersion`: as it stands on the site, or with the text of one of this
- * person's own AI drafts when `aiDraftId` names one. A draft must have been written from that same version, so a newer
- * edit on the site is never overwritten unseen. Every refusal comes before the site is asked anything.
- *
- * It goes live at once, first publications and AI drafts included: Dustin's approval in the conversation is the
- * instruction. Every version is kept, and the email after it links to unpublish and restore.
- */
-export async function aiPublish(
-  env: Env,
-  project: SiteProject,
-  session: AiSession,
-  itemId: string,
-  expectedVersion: string,
-  opts: { fetcher?: typeof fetch; carrelOrigin: string; aiDraftId?: number },
-): Promise<AiPublishResult> {
-  await refuseAiPublish(env, project, session, itemId);
-  return publishPostNow(env, project, session, itemId, expectedVersion, opts);
-}
-
-async function publishPostNow(
-  env: Env,
-  project: SiteProject,
-  session: AiSession,
-  itemId: string,
-  expectedVersion: string,
-  opts: { fetcher?: typeof fetch; carrelOrigin: string; aiDraftId?: number },
-): Promise<AiPublishResult> {
-  const source =
-    opts.aiDraftId === undefined
-      ? undefined
-      : await aiDraftSource(
-          env.DB,
-          project,
-          session.viewer,
-          itemId,
-          opts.aiDraftId,
-          expectedVersion,
-        );
-  // Dustin's own working draft stays: an AI publish never takes his unsaved text away.
-  const outcome: WriteOutcome = await writeToSite(
-    env,
-    project,
-    session.viewer,
-    itemId,
-    { action: "publish", expectedVersion, source },
-    opts.fetcher,
-    {
-      client: session.client,
-      keepDraft: true,
-    },
-  );
-  if (!outcome.ok) return { ok: false, message: outcome.message };
-
-  const doc = await readDoc(env, project, itemId, opts.fetcher).catch(() => null);
-  const title = doc?.title || itemId;
-  const base = itemBase(opts.carrelOrigin, project, itemId);
-  const emailed = await recordAiPublication(env, outcome, {
-    subject: `Carrel: ${session.client} published "${title}"`,
-    text: [
-      publishedByLine(session.client, session.viewer.name),
-      "",
-      `${title} on ${siteEntry(project.site).name}${doc?.path ? `: ${doc.path}` : ""}`,
-      `Version ${outcome.version}, change ${outcome.changeId}.`,
-      ...(source !== undefined
-        ? [`It published the AI draft ${opts.aiDraftId}, replacing version ${expectedVersion}.`]
-        : []),
-      "",
-      `Unpublish it: ${base}/unpublish`,
-      `Earlier versions, to restore one: ${base}/history`,
-      "",
-    ].join("\n"),
-  });
-  return { ok: true, version: outcome.version, changeId: outcome.changeId, emailed };
-}
-
-/**
- * Records an AI publish and emails Dustin about it now; if the email cannot go, the record keeps the error and the
- * health check reports it. Answers whether it was sent.
- */
-async function recordAiPublication(
-  env: Env,
-  outcome: { changeId: string },
-  mail: { subject: string; text: string },
-): Promise<boolean> {
-  const mark = (set: { emailedAt: string | null; emailError: string | null }) =>
-    drizzle(env.DB).update(changes).set(set).where(eq(changes.id, outcome.changeId));
-  await mark({ emailedAt: null, emailError: "not sent" });
-  const error = await emailDustin(env, mail);
-  if (error) {
-    logEvent("aiPublish.email-failed", { changeId: outcome.changeId, error }, { level: "error" });
-    await mark({ emailedAt: null, emailError: error });
-    return false;
-  }
-  await mark({ emailedAt: new Date().toISOString(), emailError: null });
-  return true;
-}
-
 /** Emails Dustin (the alert address, or `to`) about something an AI did; answers the error when it could not, else null. */
 export async function emailDustin(
   env: Env,
@@ -428,72 +264,6 @@ export async function emailDustin(
   } catch (error) {
     return errorMessage(error);
   }
-}
-
-/**
- * Puts one of this person's transcript drafts live now (site-api v0.36.0), under the same rules as an AI publish of a
- * post: the Owner's own sessions only, and refused while any flag on the episode is open. Then records and emails it
- * with the link that puts the old transcript back.
- */
-export async function aiPublishTranscript(
-  env: Env,
-  project: SiteProject,
-  session: AiSession,
-  itemId: string,
-  expectedVersion: string,
-  draftId: number,
-  opts: { fetcher?: typeof fetch; carrelOrigin: string },
-) {
-  await refuseAiPublish(env, project, session, itemId);
-  let published;
-  try {
-    published = await publishTranscriptDraft(env, project, session.viewer, itemId, draftId, {
-      expectedVersion,
-      client: session.client,
-      fetcher: opts.fetcher,
-    });
-  } catch (error) {
-    if (error instanceof TranscriptRefusal) throw new AiRefusal(error.message);
-    throw error;
-  }
-  const base = itemBase(opts.carrelOrigin, project, itemId);
-  const emailed = await recordAiPublication(env, published, {
-    subject: `Carrel: ${session.client} published the transcript of "${itemId}"`,
-    text: [
-      publishedByLine(session.client, session.viewer.name),
-      "",
-      `The transcript of ${itemId} on ${siteEntry(project.site).name}, from transcript draft ${draftId}.`,
-      `Change ${published.changeId}.`,
-      "",
-      `The transcript it replaced, to put it back: ${base}/transcript/${published.keptDraftId}`,
-      "",
-    ].join("\n"),
-  });
-  return { changeId: published.changeId, emailed };
-}
-
-export async function lastAiPublication(db: D1Database, project: SiteProject, itemId: string) {
-  return (
-    (await drizzle(db)
-      .select({
-        client: sql<string>`${changes.client}`,
-        person: people.name,
-        publishedAt: changes.createdAt,
-        emailedAt: changes.emailedAt,
-      })
-      .from(changes)
-      .innerJoin(people, eq(people.id, changes.personId))
-      .where(
-        and(
-          eq(changes.projectId, project.id),
-          eq(changes.itemId, itemId),
-          eq(changes.action, "publish"),
-          isNotNull(changes.client),
-        ),
-      )
-      .orderBy(desc(changes.createdAt))
-      .get()) ?? null
-  );
 }
 
 /**
