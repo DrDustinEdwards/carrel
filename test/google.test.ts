@@ -16,6 +16,7 @@ import {
   sendToDocs,
 } from "~/lib/google/drive.server";
 import { refreshGoogle } from "~/lib/google/refresh.server";
+import { trashCarrelFile } from "~/lib/google/trash.server";
 import { pageStats, refreshSearchConsole } from "~/lib/google/search-console.server";
 import {
   assertAllowed,
@@ -342,7 +343,7 @@ async function connectGoogle() {
 }
 
 describe("creating a Doc", () => {
-  it("makes Carrel's folder once, shares it with the service account, and indexes each new Doc in it with its label", async () => {
+  it("makes Carrel's folder once, shares it with the service account, and indexes each new Doc in it with its label; trashes only what it made", async () => {
     await connectGoogle();
     const owner = await viewerFor("owner@test.invalid");
     const label = "Claude, through Carrel: a new outline";
@@ -367,6 +368,27 @@ describe("creating a Doc", () => {
     await refreshManuscripts(env, google.fetch);
     expect((await listManuscripts(testEnv.DB, owner)).map((m) => m.name)).toEqual(
       expect.arrayContaining(["Outline", "Second", "Grant proposal"]),
+    );
+
+    // Trash goes through Dustin's grant as a PATCH to trashed, for a Doc in Carrel's folder or the folder itself.
+    const trashed: string[] = [];
+    const drive = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      if (request.method !== "PATCH") return google.fetch(input, init);
+      expect(request.headers.get("Authorization")).not.toBeNull();
+      expect(await request.json()).toEqual({ trashed: true });
+      trashed.push(new URL(request.url).pathname.split("/").pop()!);
+      return Response.json({ name: "Outline" });
+    }) as typeof fetch;
+    const session = { viewer: owner, client: "Claude" };
+    await expect(trashCarrelFile(env, session, { docId: "m1" }, drive)).rejects.toThrow(
+      `Only a Doc in "${CARREL_FOLDER}" can be trashed; m1 is not one.`,
+    );
+    await trashCarrelFile(env, session, { docId: first.docId }, drive);
+    await trashCarrelFile(env, session, { folder: true }, drive);
+    expect(trashed).toEqual([first.docId, folder]);
+    expect((await listManuscripts(testEnv.DB, owner)).map((m) => m.name)).toEqual(
+      expect.not.arrayContaining(["Outline", "Second"]),
     );
   });
 });

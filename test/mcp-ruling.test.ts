@@ -82,6 +82,7 @@ describe("names and hints", () => {
       "carrel_review_doc",
       "carrel_undo_doc",
       "carrel_create_doc",
+      "carrel_trash_doc",
       "carrel_create_book",
       "carrel_write_book_file",
       "carrel_sync_book_doc",
@@ -127,6 +128,7 @@ describe("names and hints", () => {
           "carrel_review_doc",
           "carrel_undo_doc",
           "carrel_create_doc",
+          "carrel_trash_doc",
           "carrel_export_doc",
           // An AI's own book reaches Git; bringing a Doc in replaces the working copy, and a delete takes the folder.
           "carrel_write_book_file",
@@ -153,6 +155,7 @@ describe("names and hints", () => {
       "carrel_change_doc",
       "carrel_review_doc",
       "carrel_undo_doc",
+      "carrel_trash_doc",
       "carrel_sync_book_doc",
       "carrel_delete_book",
     ])
