@@ -4,7 +4,7 @@
     "jscpd": "jscpd@5.4.0"
   },
   "baseline": {
-    "measured_at": "461fc75",
+    "measured_at": "22a3321",
     "knip": {},
     "jscpd": {
       "clones": 34,
@@ -28,7 +28,7 @@
       "app/lib/google/book-docs.server.ts": 551,
       "app/lib/google/docs.server.ts": 1446,
       "app/lib/health.server.ts": 649,
-      "app/lib/mcp/tools.ts": 1586,
+      "app/lib/mcp/tools.ts": 1542,
       "app/lib/social/queue.server.ts": 710,
       "app/routes/book.file.tsx": 916,
       "app/routes/editor.tsx": 1362,
