@@ -47,13 +47,8 @@ import { HistoryPanel } from "~/components/history/history-panel";
 import { WritingSurface } from "~/components/editor/writing-surface";
 import { routerRenderLink } from "capsomer/react/link";
 import { SiteBinder } from "~/components/writing/binder";
-import {
-  dismissFinding,
-  itemFindings,
-  lastAiPublication,
-  listAiDrafts,
-  publishedByLine,
-} from "~/lib/ai.server";
+import { dismissFinding, itemFindings, listAiDrafts } from "~/lib/ai.server";
+import { lastAiPublication, publishedByLine } from "~/lib/ai-publish.server";
 import { roomNames } from "~/lib/comments.server";
 import { listTranscriptDrafts } from "~/lib/transcripts.server";
 import {

@@ -4,7 +4,7 @@
     "jscpd": "jscpd@5.4.0"
   },
   "baseline": {
-    "measured_at": "42abd27",
+    "measured_at": "461fc75",
     "knip": {},
     "jscpd": {
       "clones": 34,
@@ -24,15 +24,14 @@
       "app/db/schema.ts": 752,
       "app/lib/ai-engine.server.ts": 616,
       "app/lib/ai-write.server.ts": 505,
-      "app/lib/ai.server.ts": 522,
       "app/lib/books.server.ts": 773,
       "app/lib/google/book-docs.server.ts": 551,
       "app/lib/google/docs.server.ts": 1446,
       "app/lib/health.server.ts": 649,
-      "app/lib/mcp/tools.ts": 1688,
+      "app/lib/mcp/tools.ts": 1586,
       "app/lib/social/queue.server.ts": 710,
       "app/routes/book.file.tsx": 916,
-      "app/routes/editor.tsx": 1367,
+      "app/routes/editor.tsx": 1362,
       "scripts/lib/harness.mjs": 886,
       "test/door.test.ts": 975,
       "test/google.ts": 939,
