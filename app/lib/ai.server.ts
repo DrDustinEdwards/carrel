@@ -271,8 +271,15 @@ export type AiPublishResult =
  * The line the record, the email and the editor all use, naming the person whose instruction it was by
  * their first name, so a co-owner's publish never reads as Dustin's.
  */
-export function publishedByLine(client: string, person: string): string {
-  return `Published by ${client} on ${person.trim().split(/\s+/)[0] || person}'s instruction.`;
+export function publishedByLine(client: string, person: string, verb = "Published"): string {
+  return `${verb} by ${client} on ${person.trim().split(/\s+/)[0] || person}'s instruction.`;
+}
+
+/** Owner only, whatever a shared person's role: decision 2a gives publish and unpublish to Dustin's sessions alone. */
+function refuseUnlessOwner(project: SiteProject, session: AiSession): void {
+  if (session.viewer.isReviewer) throw new AiRefusal("A reviewer never publishes.");
+  if (!session.viewer.isOwner || project.role !== "owner")
+    throw new AiRefusal("Only the Owner's own sessions may publish.");
 }
 
 /** What refuses any AI publish, a post's or a transcript's, before the site is asked anything. */
@@ -282,10 +289,7 @@ async function refuseAiPublish(
   session: AiSession,
   itemId: string,
 ): Promise<void> {
-  if (session.viewer.isReviewer) throw new AiRefusal("A reviewer never publishes.");
-  // Owner only, whatever a shared person's role: decision 2a gives publish to Dustin's sessions alone.
-  if (!session.viewer.isOwner || project.role !== "owner")
-    throw new AiRefusal("Only the Owner's own sessions may publish.");
+  refuseUnlessOwner(project, session);
   const open = (await itemFindings(env.DB, project, itemId)).filter((f) => f.status === "open");
   if (open.length > 0) {
     throw new AiRefusal(
@@ -389,6 +393,49 @@ async function publishPostNow(
       "",
       `Unpublish it: ${base}/unpublish`,
       `Earlier versions, to restore one: ${base}/history`,
+      "",
+    ].join("\n"),
+  });
+  return { ok: true, version: outcome.version, changeId: outcome.changeId, emailed };
+}
+
+/**
+ * An AI session's unpublish of the item at `expectedVersion`, through the same write as Desk's Unpublish: the post
+ * returns to draft and leaves the site. An open flag does not stop it, since taking a post down is the safe way.
+ * Publishing it again undoes it, and the email says so.
+ */
+export async function aiUnpublish(
+  env: Env,
+  project: SiteProject,
+  session: AiSession,
+  itemId: string,
+  expectedVersion: string,
+  opts: { fetcher?: typeof fetch; carrelOrigin: string },
+): Promise<AiPublishResult> {
+  refuseUnlessOwner(project, session);
+  const outcome = await writeToSite(
+    env,
+    project,
+    session.viewer,
+    itemId,
+    { action: "unpublish", expectedVersion },
+    opts.fetcher,
+    { client: session.client },
+  );
+  if (!outcome.ok) return { ok: false, message: outcome.message };
+
+  const doc = await readDoc(env, project, itemId, opts.fetcher).catch(() => null);
+  const title = doc?.title || itemId;
+  const base = itemBase(opts.carrelOrigin, project, itemId);
+  const emailed = await recordAiPublication(env, outcome, {
+    subject: `Carrel: ${session.client} unpublished "${title}"`,
+    text: [
+      publishedByLine(session.client, session.viewer.name, "Unpublished"),
+      "",
+      `${title} on ${siteEntry(project.site).name}${doc?.path ? `: ${doc.path}` : ""} is a draft now and off the site.`,
+      `Version ${outcome.version}, change ${outcome.changeId}.`,
+      "",
+      `Publish it again: ${base}`,
       "",
     ].join("\n"),
   });

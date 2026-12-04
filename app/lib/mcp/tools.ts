@@ -23,6 +23,7 @@ import {
   AiRefusal,
   aiPublish,
   aiPublishTranscript,
+  aiUnpublish,
   itemFindings,
   listAiDrafts,
   saveAiDraft,
@@ -781,6 +782,48 @@ export const TOOLS: Tool[] = [
       if (!result.ok) throw new AiRefusal(result.message);
       return {
         published: true,
+        version: result.version,
+        changeId: result.changeId,
+        dustinEmailed: result.emailed,
+      };
+    },
+  },
+  {
+    name: "carrel_unpublish_item",
+    title: "Unpublish a post (Owner only)",
+    scope: "write",
+    description: `Takes a live post off the site and returns it to draft, as Desk's Unpublish does, on Dustin's instruction in this conversation; call it only after he has asked for it. Only Dustin's own sessions may unpublish. Open flags do not stop it. The post's text and every earlier version are kept, so carrel_publish_item puts it back. Carrel records "unpublished by <this client> on <the person>'s instruction" and emails him a link to publish it again. ${RULE}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: PROJECT,
+        item: ITEM,
+        expected_version: {
+          type: "string",
+          description:
+            "The site's version of the post, from carrel_read_item, so a post that changed since you read it is not taken down unseen.",
+        },
+      },
+      required: ["project", "item", "expected_version"],
+      additionalProperties: false,
+    },
+    // Destructive: the page leaves the site for every reader. Idempotent: a draft stays a draft. Open world: the public site.
+    annotations: { ...WRITE_SITE, destructiveHint: true },
+    outputSchema: shape({ unpublished: YES }, { version: ANY, changeId: ANY, dustinEmailed: ANY }),
+    outside: false,
+    run: async (args, ctx) => {
+      const p = await project(ctx, args, "read");
+      const result = await aiUnpublish(
+        ctx.env,
+        p,
+        ctx.session,
+        str(args, "item"),
+        str(args, "expected_version", { max: MAX.path }),
+        { fetcher: ctx.deps.fetcher, carrelOrigin: ctx.deps.carrelOrigin },
+      );
+      if (!result.ok) throw new AiRefusal(result.message);
+      return {
+        unpublished: true,
         version: result.version,
         changeId: result.changeId,
         dustinEmailed: result.emailed,

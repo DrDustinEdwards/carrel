@@ -84,7 +84,7 @@ describe("the protocol", () => {
       deps: { fetcher: site.fetch, carrelOrigin: CARREL },
       era: "legacy",
     });
-    expect((await legacy.list()).length).toBe(35);
+    expect((await legacy.list()).length).toBe(36);
     expect((await legacy.call("carrel_list_projects")).structuredContent).toMatchObject({
       projects: [{ slug: SLUG, role: "reader" }],
     });
@@ -451,6 +451,38 @@ describe("publish by instruction (decision 2)", () => {
     // The line names the person whose instruction it was (the person's first name), so a co-owner's never reads as Dustin's.
     expect(box.sent[0]!.text).toContain("Published by Claude on owner's instruction.");
     expect(box.sent[0]!.text).toContain(`Unpublish it: ${CARREL}/p/${SLUG}/e/post-one/unpublish`);
+  });
+
+  it("PLANT: a shared user's session unpublishing is refused, and the post stays live", async () => {
+    const version = await seedPost("published");
+    const result = await (
+      await connect("editor@test.invalid")
+    ).call("carrel_unpublish_item", { project: SLUG, item: "post-one", expected_version: version });
+    expect(result).toMatchObject({
+      isError: true,
+      content: [{ text: "Only the Owner's own sessions may publish." }],
+    });
+    expect((await site.adapter.content.get("post-one"))?.status).toBe("published");
+    expect(box.sent).toEqual([]);
+  });
+
+  it("the Owner's AI unpublish takes the post down through Desk's write, even with a flag open, and emails a link to publish it again", async () => {
+    const version = await seedPost("published");
+    await (
+      await connect("reviewer@test.invalid", "Grok Build")
+    ).call("carrel_add_finding", { project: SLUG, item: "post-one", message: "Unsourced claim." });
+    const result = await (
+      await connect("owner@test.invalid", "Claude")
+    ).call("carrel_unpublish_item", { project: SLUG, item: "post-one", expected_version: version });
+    expect(result.structuredContent).toMatchObject({ unpublished: true, dustinEmailed: true });
+    expect((await site.adapter.content.get("post-one"))?.status).toBe("draft");
+    const change = await testEnv.DB.prepare(
+      "SELECT client FROM changes WHERE item_id = 'post-one' AND action = 'unpublish'",
+    ).first();
+    expect(change).toEqual({ client: "Claude" });
+    expect(box.sent[0]).toMatchObject({ subject: 'Carrel: Claude unpublished "Post one"' });
+    expect(box.sent[0]!.text).toContain("Unpublished by Claude on owner's instruction.");
+    expect(box.sent[0]!.text).toContain(`Publish it again: ${CARREL}/p/${SLUG}/e/post-one`);
   });
 
   it("publishes the session's own AI draft, keeps Dustin's draft, and refuses a draft from an older version", async () => {
