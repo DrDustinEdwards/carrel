@@ -6,6 +6,7 @@
 // unified patches; the two comparisons that have both sides in Carrel build the patch here.
 // "By word" sets the same two texts against each other sentence by sentence.
 
+import { heldFor } from "~/lib/schedules.server";
 import { Form } from "react-router";
 import { ButtonLink, routerRenderLink } from "capsomer/react/link";
 import { Alert, Banner } from "capsomer/react/banner";
@@ -100,7 +101,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
         who:
           doc.status === "published"
             ? "Published"
-            : doc.status === "scheduled"
+            : (await heldFor(env.DB, project.id, itemId))?.kind === "publish"
               ? "Scheduled"
               : "Draft",
         time: doc.updatedAt ?? undefined,
@@ -260,8 +261,11 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   const version = String(form.get("version") ?? "");
   const doc = await readDoc(env, project, params.item);
   if (!doc || !version) throw new Response("Not found", { status: 404 });
-  // A restore would publish it now; the schedule is the person's to change first.
-  if (doc.status === "scheduled")
+  // A restore would change what goes out at its time; the schedule is the person's to change first.
+  if (
+    doc.status === "draft" &&
+    (await heldFor(env.DB, project.id, params.item))?.kind === "publish"
+  )
     return { ok: false as const, message: "Unschedule this post before restoring a version." };
   if (!(await mayRestore(env.DB, project, viewer, params.item, doc.status)))
     throw new Response("Forbidden", { status: 403 });

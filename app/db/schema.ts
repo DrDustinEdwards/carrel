@@ -1,4 +1,4 @@
-// Mirrors drizzle/*.sql, which own the shape. Change both in the
+// Mirrors drizzle/*.sql, which own the shape (schedules: schedules.ts). Change both in the
 // same commit. The FTS5 table site_items_fts has no mirror: only index.server.ts touches it, in SQL.
 
 import { sql } from "drizzle-orm";

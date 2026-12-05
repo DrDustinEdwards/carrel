@@ -17,6 +17,7 @@ import type { SiteProject } from "~/lib/projects.server";
 import { can, mayPublish, type Role } from "~/lib/roles";
 import { siteClient, siteConnection } from "~/lib/sites.server";
 import { recordPublication, summaryFrom } from "~/lib/social/queue.server";
+import { heldFor, hold, release, type Held } from "~/lib/schedules.server";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
 export const draftOf = (projectId: number, itemId: string, personId: number) =>
@@ -40,10 +41,7 @@ export type WriteOutcome =
 /** Enough of a project to check a role on it: a site or a book. Drafts are keyed by project and item either way. */
 export type ProjectRole = { id: number; role: Role };
 
-/**
- * A 404 from the site means the item is not there yet, which is how a new post starts. The doc carries
- * the update waiting to go live on it, on a site that schedules updates (site-api v0.10.0).
- */
+/** A 404 from the site means the item is not there yet, which is how a new post starts. */
 export async function readDoc(
   env: Env,
   project: SiteProject,
@@ -213,12 +211,12 @@ export async function mayPublishItem(
 }
 
 /**
- * Whether a write changes the public site. Saving changes to a published or scheduled item does, so it
- * is a publish, not an edit: an Editor may save drafts only.
+ * Whether a write changes the public site. Saving changes to a published item does, and to a draft Carrel will
+ * publish at its time, so it is a publish, not an edit: an Editor may save drafts only.
  */
-function isPublic(action: WriteAction, current: ContentDoc | null): boolean {
+function isPublic(action: WriteAction, current: ContentDoc | null, held: Held | null): boolean {
   if (action !== "save") return true;
-  return current !== null && current.status !== "draft";
+  return current !== null && (current.status !== "draft" || held?.kind === "publish");
 }
 
 export async function writeToSite(
@@ -245,28 +243,33 @@ export async function writeToSite(
   else if (!can(project.role, "publish") && !can(project.role, "publish_own")) forbid();
   const client = siteClient(env, project.site, fetcher);
   const current = await readDoc(env, project, itemId, fetcher);
-  if (isPublic(request.action, current) && !(await mayPublishItem(env.DB, project, viewer, itemId)))
+  const held = await heldFor(env.DB, project.id, itemId);
+  if (
+    isPublic(request.action, current, held) &&
+    !(await mayPublishItem(env.DB, project, viewer, itemId))
+  )
     forbid();
 
-  // Scheduling a live post keeps it live only on a site that holds the update apart (v0.10.0). An
-  // older site would take the post down until the time came, so Carrel does not ask it.
+  // Carrel holds a schedule itself and sends it at its time: the site hears nothing until then.
+  if (request.action === "schedule" && !current)
+    return { ok: false, reason: "refused", message: "Save the post before scheduling it." };
+  if (request.action === "unschedule" && !held)
+    return { ok: false, reason: "refused", message: "Nothing is scheduled on this post." };
   if (
-    (request.action === "schedule" || request.action === "unschedule") &&
-    current?.status === "published"
-  ) {
-    const { capabilities } = await client.meta();
-    if (capabilities.scheduledUpdates !== true) {
-      return {
-        ok: false,
-        reason: "refused",
-        message:
-          "This site cannot keep a post live while an update waits, so scheduling would take it off the site until then. Save the change now, or schedule it once the site supports scheduled updates.",
-      };
-    }
-  }
-  if (request.action === "unschedule" && !current?.scheduledUpdate) {
-    return { ok: false, reason: "refused", message: "No update is scheduled on this post." };
-  }
+    (request.action === "unschedule" ||
+      (request.action === "schedule" &&
+        (current!.status === "published" || request.source === undefined))) &&
+    current!.version !== request.expectedVersion
+  )
+    return {
+      ok: false,
+      reason: "conflict",
+      currentVersion: current!.version,
+      message:
+        "The post changed on the site since you opened it. Your text is kept here; merge it with the site's copy, then save.",
+    };
+  if (request.action === "schedule" && Number.isNaN(Date.parse(request.publishAt)))
+    return { ok: false, reason: "refused", message: "Choose the time, with its time zone." };
 
   // A legal page has its shared sections written in and its date stamped; a page the site keeps public is not taken down.
   const legal = await checkLegalWrite(env.DB, project, itemId, request, current, new Date());
@@ -275,13 +278,13 @@ export async function writeToSite(
     request = { ...request, source: legal.source };
 
   // An image with no alt text blocks the text going out: a publish, a
-  // schedule, or a save to a post the public already sees. The refusal names each image. So do the two
+  // schedule, or a save to a post the public sees or will at its time. The refusal names each image. So do the two
   // broken search fields (a share image with no alt text, a canonical that is not a full https address)
   // and a feature image with no alt text that is not marked decorative.
   if (
     request.action === "publish" ||
     request.action === "schedule" ||
-    (request.action === "save" && isPublic(request.action, current))
+    (request.action === "save" && isPublic(request.action, current, held))
   ) {
     const outgoing =
       "source" in request && request.source !== undefined
@@ -315,19 +318,31 @@ export async function writeToSite(
           source: request.source,
         });
         break;
-      case "schedule":
-        result = await client.schedule(itemId, {
-          expectedVersion: request.expectedVersion,
-          changeId,
+      case "schedule": {
+        // A draft's text goes to the site as its draft now, and is published at the time; a live post's update
+        // waits here, since the site serves the live text until then.
+        const live = current!.status === "published";
+        const sent =
+          !live && request.source !== undefined && request.source !== current!.source
+            ? await client.saveDraft(itemId, {
+                source: request.source,
+                expectedVersion: request.expectedVersion,
+                changeId,
+              })
+            : { version: current!.version, status: current!.status };
+        await hold(env.DB, project.id, itemId, {
+          kind: live ? "update" : "publish",
           publishAt: request.publishAt,
-          source: request.source,
+          source: live ? (request.source ?? current!.source) : null,
+          personId: viewer.id,
+          client: opts.client ?? null,
         });
+        result = sent;
         break;
+      }
       case "unschedule":
-        result = await client.cancelSchedule(itemId, {
-          expectedVersion: request.expectedVersion,
-          changeId,
-        });
+        await release(env.DB, project.id, itemId);
+        result = { version: current!.version, status: current!.status };
         break;
       case "unpublish":
         result = await client.unpublish(itemId, {
@@ -365,6 +380,10 @@ export async function writeToSite(
       message: "The site did not accept the write. Your text is kept here.",
     };
   }
+
+  // A publish or an unpublish settles the post: whatever was held for it would undo that at its time.
+  if (held && (request.action === "publish" || request.action === "unpublish"))
+    await release(env.DB, project.id, itemId);
 
   // The site has the write: a failed record is logged, not raised, so the caller still sees it saved.
   try {

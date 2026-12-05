@@ -24,6 +24,7 @@ import { indexDoc, refreshIndex, removeFromIndex } from "~/lib/index.server";
 import type { Viewer } from "~/lib/people.server";
 import { answer, kitBase } from "~/lib/kit.server";
 import { requireSiteProject, type SiteProject } from "~/lib/projects.server";
+import { moveHeld, scheduleStore } from "~/lib/schedules.server";
 import { siteClient, siteUnreachable } from "~/lib/sites.server";
 import { waitingWork } from "~/lib/waiting.server";
 import { logEvent } from "@dustinedwards/site-runtime/log";
@@ -53,8 +54,6 @@ type Write = {
 const WRITES = [
   "saveDraft",
   "publish",
-  "schedule",
-  "cancelSchedule",
   "unpublish",
   "delete",
   "setTags",
@@ -106,6 +105,7 @@ export function postsSource(
   return {
     ...kitBase(env, project),
     client: noting(client, writes),
+    schedules: scheduleStore(env.DB, project.id),
     editorHref: (id) => editorHref(project.slug, id),
     async notes(ids) {
       const waiting = new Map(
@@ -147,8 +147,14 @@ export function postsSource(
         return;
       }
       const action = ACTIONS[kind];
-      const write = writes.get(changeId);
+      // A reschedule or a cancel changes only what Carrel holds: the site's post and its version stay.
+      const write =
+        writes.get(changeId) ??
+        (action === "schedule" || action === "unschedule"
+          ? { itemId: ids[0]!, renamedFrom: null, versionBefore: null, versionAfter: null }
+          : undefined);
       if (!action || !write) return;
+      if (write.renamedFrom) await moveHeld(env.DB, project.id, write.renamedFrom, write.itemId);
       await drizzle(env.DB).insert(changes).values({
         id: changeId,
         projectId: project.id,

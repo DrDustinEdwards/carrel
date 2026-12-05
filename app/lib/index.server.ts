@@ -1,13 +1,17 @@
 // The one view's index of a site's content: what the site reports, cached in D1 with FTS5 over title
 // and body, refreshed on every save and by the 15-minute cron. The site stays the authority.
 
-import type { ContentDoc, ContentStatus, ContentSummary } from "@dustinedwards/site-api";
+import type { ContentDoc, ContentSummary } from "@dustinedwards/site-api";
+import type { PostQuery } from "@dustinedwards/site-api/admin";
 import { SiteApiError } from "@dustinedwards/site-api/client";
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { siteItems } from "~/db/schema";
+import { heldFor, heldIn, type Held } from "~/lib/schedules.server";
 import { siteClient, type SiteId } from "~/lib/sites.server";
+
+type PostStatus = NonNullable<PostQuery["status"]>;
 
 /**
  * Workers Paid allows 10,000 subrequests per invocation by default, and a D1 call counts as one
@@ -20,21 +24,21 @@ const PAGE_SIZE = 200;
 const MAX_PAGES = 10;
 
 /**
- * Bodies read per refresh. A refresh costs at most MAX_PAGES list calls, two D1 calls (the known
- * rows and the summaries' batch), and two per body (its fetch and its batch): 12 + 2 x 200 = 412,
+ * Bodies read per refresh. A refresh costs at most MAX_PAGES list calls, three D1 calls (the known
+ * rows, the schedules Carrel holds and the summaries' batch), and two per body (its fetch and its batch): 13 + 2 x 200 = 413,
  * inside a tenth of SUBREQUEST_LIMIT, so the cron's other work in the same invocation (the health check,
  * other sites' refreshes) always has room. The rest are reported as pending and read on the next run.
  */
 export const MAX_BODY_FETCHES = 200;
 
 /** The most subrequests one refresh can make, from the counts above. */
-export const REFRESH_MAX_SUBREQUESTS = MAX_PAGES + 2 + 2 * MAX_BODY_FETCHES;
+export const REFRESH_MAX_SUBREQUESTS = MAX_PAGES + 3 + 2 * MAX_BODY_FETCHES;
 
 export type IndexedItem = {
   itemId: string;
   kind: string;
   title: string;
-  status: ContentStatus;
+  status: PostStatus;
   path: string | null;
   publishAt: string | null;
   /** When the update waiting on a live post goes live; null when none waits. */
@@ -45,16 +49,23 @@ export type IndexedItem = {
 
 type ProjectRef = { id: number; site: SiteId };
 
-function summaryRow(projectId: number, item: ContentSummary, syncedAt: string) {
+/** The site's item with what Carrel holds for it: a draft with a publish held is scheduled. */
+function summaryRow(
+  projectId: number,
+  item: ContentSummary,
+  syncedAt: string,
+  held: Held | null | undefined,
+) {
+  const publish = item.status === "draft" && held?.kind === "publish" ? held.publishAt : null;
   return {
     projectId,
     itemId: item.id,
     kind: item.kind,
     title: item.title,
-    status: item.status,
+    status: publish ? ("scheduled" as const) : item.status,
     path: item.path,
-    publishAt: item.publishAt,
-    updateAt: item.scheduledUpdate?.publishAt ?? null,
+    publishAt: publish,
+    updateAt: item.status === "published" && held?.kind === "update" ? held.publishAt : null,
     publishedAt: item.publishedAt,
     updatedAt: item.updatedAt,
     syncedAt,
@@ -79,7 +90,7 @@ export async function indexDoc(
   doc: ContentDoc,
   now = new Date(),
 ): Promise<void> {
-  const row = summaryRow(projectId, doc, now.toISOString());
+  const row = summaryRow(projectId, doc, now.toISOString(), await heldFor(db, projectId, doc.id));
   const d = drizzle(db);
   await d
     .insert(siteItems)
@@ -161,9 +172,10 @@ export async function refreshIndex(
   );
 
   const listed = new Set(items.map((i) => i.id));
+  const held = await heldIn(env.DB, project.id);
   const statements: D1PreparedStatement[] = [];
   for (const item of items) {
-    const row = summaryRow(project.id, item, syncedAt);
+    const row = summaryRow(project.id, item, syncedAt, held.get(item.id));
     statements.push(
       env.DB.prepare(
         `INSERT INTO site_items (project_id, item_id, kind, title, status, path, publish_at, update_at, published_at, updated_at, synced_at)
@@ -253,7 +265,7 @@ export function ftsQuery(q: string): string | null {
     .join(" ");
 }
 
-type Filters = { q?: string; status?: ContentStatus; kind?: string };
+type Filters = { q?: string; status?: PostStatus; kind?: string };
 
 /**
  * The kinds Carrel presents as writing, read from the site's own metadata rather than named here:
