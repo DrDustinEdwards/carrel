@@ -41,7 +41,8 @@ describe("the AI draft's rendered view", () => {
     } as never)) as Response;
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Security-Policy")).toMatch(/^sandbox; default-src 'none'/);
-    expect(await response.text()).toContain("The AI's take");
+    // The site's renderer escapes the apostrophe (site-api's reference adapter does since 0.53) or leaves it.
+    expect(await response.text()).toMatch(/The AI(?:'|&#39;)s take/);
   });
 
   it("PLANT: is never shown to another person, whose request answers 404", async () => {
