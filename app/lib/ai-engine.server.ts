@@ -1,7 +1,7 @@
 // Which engine does Carrel's AI work: Dustin's Claude subscription (a routine) or the Anthropic API. The deciding is
 // site-runtime's ./ai-engine; this keeps the settings in D1, records every API call so the month's spend is known and
 // can be capped, and holds the two jobs Carrel runs itself (social post drafts, search title and description).
-// A draft the API writes is saved beside Dustin's own, never over it (CLAUDE.md: AI never rewrites his prose unasked).
+// A draft the API writes is saved beside Dustin's own, never over it.
 
 import {
   costMicros,

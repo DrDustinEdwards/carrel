@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { findViewer, requireAction, visibleProjects, type Viewer } from "~/lib/people.server";
+import { can, mayPublish } from "~/lib/roles";
 import { addPerson, addProject, resetDb, share, testEnv } from "./env";
 
 let owner: Viewer;
@@ -120,5 +121,17 @@ describe("schema: the Owner cannot be granted twice", () => {
         .bind(novel, id)
         .run(),
     ).rejects.toThrow();
+  });
+});
+
+describe("who publishes", () => {
+  it("lets only the Owner publish any post or send outside Carrel, and an Author only their own posts", () => {
+    expect(mayPublish("owner", false)).toBe(true);
+    expect(mayPublish("author", true)).toBe(true);
+    expect(mayPublish("author", false)).toBe(false);
+    for (const role of ["reader", "editor"] as const) expect(mayPublish(role, true)).toBe(false);
+    expect(mayPublish(null, true)).toBe(false);
+    for (const role of ["reader", "editor", "author"] as const) expect(can(role, "send_external")).toBe(false);
+    expect(can("owner", "send_external")).toBe(true);
   });
 });
