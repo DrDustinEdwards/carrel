@@ -80,17 +80,13 @@ try {
 }
 ```
 
-Run it from the scratchpad with `REPO=<repo> node drive.mjs http://127.0.0.1:5199`.
-Drive the whole flow (act, see the result, reload and see it hold). For a flow that
-has a driver in `SCREENS` (`scripts/lib/harness.mjs`), copy its selectors rather than
-inventing new ones. Repeat the end state at 390 px and dark when the change is
-responsive or themed.
+For a flow that has a driver in `SCREENS` (`scripts/lib/harness.mjs`), copy its
+selectors rather than inventing new ones.
 
 ## 3. Run the checks that cover the area
 
 Stop the step 1 server first: the checks start their own harness on 5199 and refuse
-a busy port. Stop it by the PID of what you started, not by name, because another
-session may share the machine.
+a busy port.
 
 - Accessibility of every screen, both themes, desktop and phone:
   `npm run check:a11y -- <part of a screen name>` (for example `home`; no argument
