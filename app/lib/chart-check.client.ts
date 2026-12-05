@@ -1,7 +1,7 @@
 // The chart check (E4) and the suggested finding (E5), on Prelum's own chart code: each `:::chart` block
 // is run through Prelum's editorial pack with `strictCharts` (Prelum v0.27.0), the option that refuses a
 // chart with no title or too many series, so the editor names the
-// same problems the site's render would only warn about. The check flags; Dustin decides (CLAUDE.md):
+// same problems the site's render would only warn about. The check flags; Dustin decides:
 // the editor shows each as an advisory line in the publish checks, never a block.
 //
 // Heavy (Prelum's pack draws with Enarratio and Observable Plot), so the editor imports it only when the
