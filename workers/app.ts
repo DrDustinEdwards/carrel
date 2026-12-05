@@ -28,6 +28,7 @@ import { draftEpisodes } from "~/lib/episode-drafts.server";
 import {
   ALL_JOBS,
   CRON_JOBS,
+  MINUTE_CRON,
   QUARTER_HOUR_CRON,
   type JobName,
   type ScheduledJob,
@@ -48,6 +49,7 @@ import { processSocial } from "~/lib/social/queue.server";
 
 import { requireBookProject } from "~/lib/books.server";
 import { requireSiteProject } from "~/lib/projects.server";
+import { publishDue } from "~/lib/publish-due.server";
 import { connectRoom } from "~/lib/rooms.server";
 
 import { cspReport, isCspReport } from "./csp-report";
@@ -219,6 +221,7 @@ async function fetchCounted(request: Request, env: Env, ctx: ExecutionContext): 
 
 /** Each job's work, by its name in CRON_JOBS (app/lib/cron-schedule.ts). */
 const WORK: Record<JobName, (env: Env, ctx: ExecutionContext) => Promise<unknown>> = {
+  "publish-scheduled": (env) => publishDue(env),
   health: (env) => runHealth(env),
   "refresh-sites": (env) => refreshAllSites(env),
   "refresh-google": (env) => refreshGoogle(env),
@@ -241,8 +244,9 @@ function withWork(jobs: ScheduledJob[], env: Env, ctx: ExecutionContext) {
   return jobs.map((job) => ({ ...job, run: () => WORK[job.name](env, ctx) }));
 }
 
-// The fallback alarm: every five minutes it reruns a job of the quarter-hour list whose trigger missed.
+// The fallback alarm: every five minutes it reruns a job of the minute or quarter-hour list whose trigger missed.
 export class CronTicker extends tickerFor<Env>((env, ctx) => ({
+  [MINUTE_CRON]: withWork(CRON_JOBS[MINUTE_CRON] ?? [], env, ctx as ExecutionContext),
   [QUARTER_HOUR_CRON]: withWork(CRON_JOBS[QUARTER_HOUR_CRON] ?? [], env, ctx as ExecutionContext),
 })) {}
 

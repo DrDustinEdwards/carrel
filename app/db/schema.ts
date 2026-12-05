@@ -2,7 +2,7 @@
 // same commit. The FTS5 table site_items_fts has no mirror: only index.server.ts touches it, in SQL.
 
 import { sql } from "drizzle-orm";
-import { integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const people = sqliteTable("people", {
   id: integer("id").primaryKey(),
@@ -76,6 +76,29 @@ export const siteItems = sqliteTable(
     syncedAt: text("synced_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.projectId, t.itemId] })],
+);
+
+/** What Carrel holds to send at its time (drizzle/0051_schedules.sql): a draft's publish, or a live post's update. */
+export const schedules = sqliteTable(
+  "schedules",
+  {
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    itemId: text("item_id").notNull(),
+    kind: text("kind", { enum: ["publish", "update"] }).notNull(),
+    publishAt: text("publish_at").notNull(),
+    // An update's text; null for a publish, which sends the site's draft.
+    source: text("source"),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id),
+    client: text("client"),
+    scheduledAt: text("scheduled_at").notNull(),
+    // Why the last attempt was refused; it then waits for the person.
+    error: text("error"),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.itemId] }), index("schedules_due").on(t.publishAt)],
 );
 
 export const drafts = sqliteTable(

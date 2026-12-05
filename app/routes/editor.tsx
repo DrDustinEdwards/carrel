@@ -102,6 +102,7 @@ import {
 import type { ChartFinding } from "~/lib/chart-check.client";
 import { featureImageFault, imagesWithoutAlt, searchFieldFaults, seoCheck } from "~/lib/seo-checks";
 import { siteFigureMarkup } from "~/lib/site-markdown";
+import { heldFor } from "~/lib/schedules.server";
 import { siteClient, siteConnection, projectHead, SiteNotConnected } from "~/lib/sites.server";
 import { siteBinderTree } from "~/lib/writing/binder";
 import { confirmationRequired, confirmationSatisfied } from "@dustinedwards/site-runtime/confirm";
@@ -220,22 +221,19 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       // The Owner publishes any post; an Author only one they wrote (roles.ts).
       mayPublishItem(env.DB, project, viewer, itemId),
     ]);
-  // Images go in only for someone who may edit, and only on a site with a media library; scheduling an
-  // update to a live post only on a site that keeps it live meanwhile. A site that does not answer
-  // leaves the editor without them rather than failing the page.
+  // Images go in only for someone who may edit, and only on a site with a media library. A site that
+  // does not answer leaves the editor without them rather than failing the page.
   let mediaAccept: string | null = null;
-  let canScheduleUpdate = false;
   let searchFields: SearchField[] = [];
   let postFields: PostField[] = [];
-  // The text of an update waiting on the live post, so its Author or the Owner can open it again.
-  let pendingUpdate: { publishAt: string; source: string } | null = null;
-  if (doc?.scheduledUpdate) {
-    // 404 when none waits after all, 501 on a site without the capability: either way no text.
-    const waiting = await Promise.resolve()
-      .then(() => siteClient(env, project.site).scheduledUpdate(itemId))
-      .catch(() => null);
-    pendingUpdate = { publishAt: doc.scheduledUpdate.publishAt, source: waiting?.source ?? "" };
-  }
+  // What Carrel holds for the post: a draft's publish, or the update waiting on the live post with its text, so
+  // its Author or the Owner can open it again. A refusal at its time stays on it until they act.
+  const held = doc ? await heldFor(env.DB, project.id, itemId) : null;
+  const publishHeld = doc?.status === "draft" && held?.kind === "publish" ? held : null;
+  const pendingUpdate =
+    doc?.status === "published" && held?.kind === "update"
+      ? { publishAt: held.publishAt, source: held.source ?? "" }
+      : null;
   if ((can(project.role, "edit") || canPublish) && !siteError) {
     try {
       const { capabilities } = await siteClient(env, project.site).meta();
@@ -243,7 +241,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         can(project.role, "edit") && capabilities.media
           ? (capabilities.mediaUpload?.types.join(",") ?? null)
           : null;
-      canScheduleUpdate = capabilities.scheduledUpdates === true;
       searchFields = capabilities.searchFields ?? [];
       postFields = capabilities.postFields ?? [];
     } catch {
@@ -277,13 +274,13 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     editors,
     // Dismissing a flag clears it for publish on any post, so it stays the Owner's.
     canDismiss: can(project.role, "publish"),
-    canScheduleUpdate,
+    scheduleError: held?.error ?? null,
     searchFields,
     postFields,
     pendingUpdate,
     title: doc?.title ?? "",
     kind: doc?.kind ?? null,
-    status: doc?.status ?? null,
+    status: publishHeld ? ("scheduled" as const) : (doc?.status ?? null),
     path: doc?.path ?? null,
     everPublished: Boolean(doc?.publishedAt),
     publishedAt: doc?.publishedAt ?? null,
@@ -294,7 +291,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     // For the search and sharing preview: the site's origin, and the post's address, or the one its published siblings show.
     origin: connection.state === "connected" ? connection.origin : null,
     address: doc?.path ?? paths.get(itemId) ?? null,
-    publishAt: doc?.publishAt ?? null,
+    publishAt: publishHeld?.publishAt ?? null,
     version: doc?.version ?? null,
     source: opened?.source ?? doc?.source ?? "",
     baseVersion: opened ? opened.version : (doc?.version ?? null),
@@ -381,7 +378,7 @@ export async function action({
       throw new Response(
         action === "unpublish"
           ? "Only a post on the site can be unpublished."
-          : "Only a post on the site has a scheduled update.",
+          : "Only a post on the site has a schedule.",
         { status: 400 },
       );
     const outcome = await writeToSite(env, project, viewer, itemId, {
@@ -660,7 +657,9 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
               ? "Update scheduled. The live post stays as it is until then."
               : "Scheduled."
             : outcome.action === "unschedule"
-              ? "Scheduled update canceled. The live post is unchanged."
+              ? outcome.status === "published"
+                ? "Scheduled update canceled. The live post is unchanged."
+                : "Unscheduled. It is a draft again."
               : outcome.action === "publish"
                 ? "Published."
                 : "Returned to draft.",
@@ -907,6 +906,11 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
             Changes stay in Carrel until the Owner or an Author sends them to the site.
           </Banner>
         ) : null}
+        {data.scheduleError ? (
+          <Banner tone="warn" title="The schedule was not sent at its time">
+            {data.scheduleError} Schedule it again once that is fixed, or cancel it.
+          </Banner>
+        ) : null}
         {data.pendingUpdate && data.status === "published" ? (
           <Banner
             tone="info"
@@ -1033,13 +1037,13 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
                           onClick={(event) => saveToSite(event.currentTarget)}
                         >
                           {/* Beside a scheduled update, plain "Update" could mean either; this one changes the live post now. */}
-                          {data.status === "published" && data.canScheduleUpdate && data.canPublish
+                          {data.status === "published" && data.canPublish
                             ? "Update the live post now"
                             : saveTransition.label}
                         </Button>
                       ) : null}
                       {onSite && data.canPublish && data.status === "scheduled" ? (
-                        <Button pending={busy} onClick={() => void send("unpublish")}>
+                        <Button pending={busy} onClick={() => void send("unschedule")}>
                           Revert to draft
                         </Button>
                       ) : null}
@@ -1048,10 +1052,7 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
                           Schedule
                         </Button>
                       ) : null}
-                      {onSite &&
-                      data.canPublish &&
-                      data.status === "published" &&
-                      data.canScheduleUpdate ? (
+                      {onSite && data.canPublish && data.status === "published" ? (
                         <Button onClick={(event) => ask("schedule", event.currentTarget)}>
                           {data.pendingUpdate
                             ? "Replace the scheduled update"
@@ -1346,7 +1347,7 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
         }
         description={
           scheduleUpdate
-            ? `The live ${kindNoun(data.kind)} stays as it is. The site publishes the text in the editor at the time you choose${pendingAt ? ", in place of the update scheduled now" : ""}. You can cancel it before then.`
+            ? `The live ${kindNoun(data.kind)} stays as it is. Carrel sends the text in the editor to the site at the time you choose${pendingAt ? ", in place of the update scheduled now" : ""}. You can cancel it before then.`
             : undefined
         }
         confirm={

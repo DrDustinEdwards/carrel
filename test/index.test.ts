@@ -237,9 +237,9 @@ describe("the refresh's subrequests (Workers Paid)", () => {
 
     const fetches = site.requests.length - before;
     const used = fetches + counting.calls();
-    // Two list pages, one read per body; two D1 calls up front and one batch per body.
+    // Two list pages, one read per body; three D1 calls up front (known rows, held schedules, summaries) and one batch per body.
     expect(fetches).toBe(2 + MAX_BODY_FETCHES);
-    expect(counting.calls()).toBe(2 + MAX_BODY_FETCHES);
+    expect(counting.calls()).toBe(3 + MAX_BODY_FETCHES);
     expect(used).toBeLessThanOrEqual(REFRESH_MAX_SUBREQUESTS);
     expect(used).toBeLessThan(SUBREQUEST_LIMIT);
   });

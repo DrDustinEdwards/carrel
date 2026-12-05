@@ -71,7 +71,7 @@
 	// into BACKUPS (app/lib/backup.server.ts); it runs the dump alone. Its text is pinned by
 	// BACKUP_CRON in app/lib/backup-checks.ts and by test/backup.test.ts.
 	"triggers": {
-		"crons": ["*/15 * * * *", "17 3 * * *"]
+		"crons": ["* * * * *", "*/15 * * * *", "17 3 * * *"]
 	},
 	"d1_databases": [
 		{

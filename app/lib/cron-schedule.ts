@@ -6,8 +6,11 @@
 import { BACKUP_CRON } from "~/lib/backup-checks";
 
 export const QUARTER_HOUR_CRON = "*/15 * * * *";
+/** Scheduled posts and updates go to their sites within a minute of their time (publish-due.server.ts). */
+export const MINUTE_CRON = "* * * * *";
 
 export type JobName =
+  | "publish-scheduled"
   | "health"
   | "refresh-sites"
   | "refresh-google"
@@ -35,6 +38,7 @@ const MINUTE = 60_000;
  * the rest still run before the next trigger. The nightly dump gets 10 minutes; pruning the 404 counts is one DELETE.
  */
 export const CRON_JOBS: Record<string, ScheduledJob[]> = {
+  [MINUTE_CRON]: [{ name: "publish-scheduled", everyMinutes: 1, timeoutMs: 50_000 }],
   [QUARTER_HOUR_CRON]: [
     { name: "health", everyMinutes: 15, timeoutMs: 4 * MINUTE },
     { name: "refresh-sites", everyMinutes: 15, timeoutMs: 4 * MINUTE },
