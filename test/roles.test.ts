@@ -131,7 +131,8 @@ describe("who publishes", () => {
     expect(mayPublish("author", false)).toBe(false);
     for (const role of ["reader", "editor"] as const) expect(mayPublish(role, true)).toBe(false);
     expect(mayPublish(null, true)).toBe(false);
-    for (const role of ["reader", "editor", "author"] as const) expect(can(role, "send_external")).toBe(false);
+    for (const role of ["reader", "editor", "author"] as const)
+      expect(can(role, "send_external")).toBe(false);
     expect(can("owner", "send_external")).toBe(true);
   });
 });
