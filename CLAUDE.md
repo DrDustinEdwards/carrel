@@ -4,7 +4,7 @@ Carrel, Dustin's private writing hub: Desk (https://desk.dustinedwards.info, beh
 
 ## Rules for this repo
 
-- No paid editor platform, and no outside service holds documents; references stay in Paperpile (Dustin, 2026-10-10).
+- No paid editor platform. Documents live in Carrel or in Dustin's own Google Drive (the Google Docs plan he approved 2026-11-13); references stay in Paperpile.
 - Checks and reviewers flag; they never decide. AI never rewrites Dustin's prose unasked. Only the Owner publishes or sends anything outside Carrel, except an Author's own posts on granted projects (`publish_own`, app/lib/roles.ts).
 - **Production.** Never deploy, tag, release or run production DDL from a session; a merge deploys. Back up and restore D1 only with d1-dump.
 
