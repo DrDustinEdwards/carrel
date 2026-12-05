@@ -226,8 +226,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   let mediaAccept: string | null = null;
   let searchFields: SearchField[] = [];
   let postFields: PostField[] = [];
-  // What Carrel holds for the post: a draft's publish, or the update waiting on the live post with its text, so
-  // its Author or the Owner can open it again. A refusal at its time stays on it until they act.
+  // What Carrel holds for the post: a draft's publish, or a live post's waiting update, which its Author can reopen.
   const held = doc ? await heldFor(env.DB, project.id, itemId) : null;
   const publishHeld = doc?.status === "draft" && held?.kind === "publish" ? held : null;
   const pendingUpdate =

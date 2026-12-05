@@ -4,7 +4,8 @@
 import { and, asc, eq, isNull, lte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
-import { people, projects, schedules } from "~/db/schema";
+import { schedules } from "~/db/schedules";
+import { people, projects } from "~/db/schema";
 import { readDoc, writeToSite } from "~/lib/content.server";
 import { currentRole, type Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";
@@ -13,7 +14,7 @@ import { isSiteId } from "~/lib/sites.server";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
 /** At most this many go out in one run; the rest are due again a minute later. */
-export const DUE_LIMIT = 25;
+const DUE_LIMIT = 25;
 
 /** The schedules whose time has come and that no refusal holds back, oldest first. */
 function due(db: D1Database, now: Date) {

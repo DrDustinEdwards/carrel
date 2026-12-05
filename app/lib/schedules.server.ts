@@ -6,7 +6,7 @@ import type { HeldSchedule, ScheduleStore } from "@dustinedwards/site-api/admin"
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
-import { schedules } from "~/db/schema";
+import { schedules } from "~/db/schedules";
 
 export type Held = HeldSchedule & {
   source: string | null;

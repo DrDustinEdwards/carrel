@@ -82,15 +82,22 @@ async function listRow() {
   return list.data?.rows.find((r) => r.id === "post");
 }
 
+/** A post set up by `start` on a fresh site, then scheduled for AT (with `source`, an update to a live post). */
+async function scheduledOn(start: typeof draft, source?: string) {
+  const site = nextSite();
+  const { viewer, project, version } = await start(site);
+  const scheduled = await writeToSite(env, project, viewer, "post", {
+    action: "schedule",
+    expectedVersion: version,
+    publishAt: AT,
+    ...(source === undefined ? {} : { source }),
+  });
+  return { site, viewer, project, scheduled };
+}
+
 describe("a scheduled draft", () => {
   it("stays a draft on the site until its time, then publishes", async () => {
-    const site = nextSite();
-    const { viewer, project, version } = await draft(site);
-    const scheduled = await writeToSite(env, project, viewer, "post", {
-      action: "schedule",
-      expectedVersion: version,
-      publishAt: AT,
-    });
+    const { site, scheduled } = await scheduledOn(draft);
     expect(scheduled).toMatchObject({ ok: true });
     expect((await site.adapter.content.get("post"))?.status).toBe("draft");
     expect(await heldFor(testEnv.DB, projectId, "post")).toMatchObject({
@@ -113,13 +120,7 @@ describe("a scheduled draft", () => {
   });
 
   it("goes back to a plain draft when unscheduled, and nothing is sent", async () => {
-    const site = nextSite();
-    const { viewer, project, version } = await draft(site);
-    const scheduled = await writeToSite(env, project, viewer, "post", {
-      action: "schedule",
-      expectedVersion: version,
-      publishAt: AT,
-    });
+    const { site, viewer, project, scheduled } = await scheduledOn(draft);
     const canceled = await writeToSite(env, project, viewer, "post", {
       action: "unschedule",
       expectedVersion: scheduled.ok ? scheduled.version : "",
@@ -133,14 +134,7 @@ describe("a scheduled draft", () => {
 
 describe("a scheduled update to a live post", () => {
   it("keeps the live text until its time, then replaces it", async () => {
-    const site = nextSite();
-    const { viewer, project, version } = await live(site);
-    const scheduled = await writeToSite(env, project, viewer, "post", {
-      action: "schedule",
-      expectedVersion: version,
-      publishAt: AT,
-      source: "# Live, updated\n",
-    });
+    const { site, scheduled } = await scheduledOn(live, "# Live, updated\n");
     expect(scheduled).toMatchObject({ ok: true, status: "published" });
     expect(await site.adapter.content.get("post")).toMatchObject({
       status: "published",
@@ -164,14 +158,7 @@ describe("a scheduled update to a live post", () => {
   });
 
   it("is dropped when the post is taken down first", async () => {
-    const site = nextSite();
-    const { viewer, project, version } = await live(site);
-    const scheduled = await writeToSite(env, project, viewer, "post", {
-      action: "schedule",
-      expectedVersion: version,
-      publishAt: AT,
-      source: "# Live, updated\n",
-    });
+    const { site, viewer, project, scheduled } = await scheduledOn(live, "# Live, updated\n");
     const down = await writeToSite(env, project, viewer, "post", {
       action: "unpublish",
       expectedVersion: scheduled.ok ? scheduled.version : "",
