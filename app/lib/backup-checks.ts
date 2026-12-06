@@ -27,12 +27,16 @@ export const EXCLUDED_TABLES = ["google_tokens", "google_oauth_states", "drive_w
 
 /**
  * Tables that exist nowhere else, so a dump missing one is not a backup: the authorship record, the AI drafts saved
- * beside Dustin's, the posts and updates Carrel holds to send at their time (no site stores them), and the history
- * that undo and the audit read.
+ * beside Dustin's, a person's own unsaved drafts and each room's unsaved text, the flags, the social posts waiting to go,
+ * the posts and updates Carrel holds to send at their time (no site stores them), and the history that undo and the audit read.
  */
 export const REQUIRED_TABLES = [
   "authorship",
   "item_drafts",
+  "drafts",
+  "rooms",
+  "findings",
+  "social_posts",
   "schedules",
   "changes",
   "comments",

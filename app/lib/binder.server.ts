@@ -19,7 +19,7 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 
 export type ReorderResult =
   | { ok: true; renames: Rename[]; commit: string | null }
-  | { ok: false; reason: "stale" | "draft" | "conflict" | "failed"; message: string };
+  | { ok: false; reason: "stale" | "draft" | "conflict" | "failed" | "index"; message: string };
 
 /** The tables that name a book file by its path, and the column that holds it. */
 const PATH_COLUMNS = [
@@ -142,10 +142,31 @@ export async function reorderBook(
         .bind(project.id, changeId, r.from, r.to, commit, viewer.id),
     ),
   );
-  await db.batch(statements);
+  // Git has moved. The batch is one transaction, so it is tried twice; if D1 still refuses, the index, the flags and the
+  // drafts name the old paths until the next refresh from Git, and the person is told to do that rather than shown a 500.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await db.batch(statements);
+      break;
+    } catch (error) {
+      logEvent(
+        "book.reorder-index-failed",
+        { attempt, commit, error: String(error) },
+        { level: "error" },
+      );
+      if (attempt === 2)
+        return {
+          ok: false,
+          reason: "index",
+          message: `The files were renumbered in Git (commit ${commit.slice(0, 7)}), but Carrel could not update its own records. Refresh the book from Git.`,
+        };
+    }
+  }
 
-  // The reading order changed, so the timeline check reads every scene again.
-  await recheck(db, project.id, "all");
+  // The reading order changed, so the timeline check reads every scene again. A failure here does not undo the move.
+  await recheck(db, project.id, "all").catch((error: unknown) =>
+    logEvent("book.reorder-recheck-failed", { error: String(error) }, { level: "warn" }),
+  );
   return { ok: true, renames: plan.renames, commit };
 }
 

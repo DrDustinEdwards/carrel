@@ -3,7 +3,8 @@
 
 import { attachmentResponse } from "@dustinedwards/site-runtime/r2-object";
 
-import { authorshipRecord, authorshipReport, requireBookProject } from "~/lib/books.server";
+import { authorshipRecord, authorshipReport } from "~/lib/book-authorship.server";
+import { requireBookProject } from "~/lib/books.server";
 import { getEnv, getViewer } from "~/lib/context";
 
 import type { Route } from "./+types/book.authorship";

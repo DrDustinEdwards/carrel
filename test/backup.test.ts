@@ -105,12 +105,12 @@ describe("the nightly dump", () => {
     ]);
   });
 
-  it("PLANT missing required table: the check names it", async () => {
+  it.each(REQUIRED_TABLES)("PLANT missing required table %s: the check names it", async (table) => {
     const dump = await dumpDatabase(testEnv.DB, testEnv.BACKUPS, {
-      exclude: [...EXCLUDED_TABLES, "authorship"],
+      exclude: [...EXCLUDED_TABLES, table],
       markComplete: false,
     });
-    expect(problems(dump)).toEqual(["authorship is missing from the dump"]);
+    expect(problems(dump)).toEqual([`${table} is missing from the dump`]);
   });
 
   it("the nightly cron in the Worker config is the one the handler runs the dump on, and every trigger has its jobs", () => {

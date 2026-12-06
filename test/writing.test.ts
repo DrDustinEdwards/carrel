@@ -5,7 +5,8 @@
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { authorshipRecord, refreshBook, saveBookFile } from "~/lib/books.server";
+import { authorshipRecord } from "~/lib/book-authorship.server";
+import { refreshBook, saveBookFile } from "~/lib/books.server";
 import { describe as describeFile, readMeta } from "~/lib/novels/layout";
 import { parseFile } from "~/lib/novels/frontmatter";
 import { clearTokenCache } from "~/lib/novels/repo.server";
