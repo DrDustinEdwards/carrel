@@ -25,7 +25,7 @@ import {
   accessibilityStatement,
 } from "@drdustinedwards/site-helpers/accessibility";
 import { defineHead, headHtml } from "@drdustinedwards/site-helpers/head";
-import { iconLinks, webManifest } from "@drdustinedwards/site-helpers/icons";
+import { webManifest } from "@drdustinedwards/site-helpers/icons";
 import { llmsDocument } from "@drdustinedwards/site-helpers/llms";
 import { writeMarkdownCopies } from "@drdustinedwards/site-helpers/markdown-files";
 import { aiTxt, robotsDocument } from "@drdustinedwards/site-helpers/robots";
@@ -43,6 +43,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { build } from "vite";
 
+import { EDGE_TAGS, ICON_LINKS } from "./head.mjs";
 import { PAGE_PRELOADS } from "./headers.mjs";
 import { SECURITY_TXT } from "./security.mjs";
 
@@ -365,15 +366,6 @@ const LLMS = llmsDocument({
   ],
 });
 
-const ICON_LINKS = iconLinks()
-  .map(
-    (link) =>
-      `<link ${Object.entries(link)
-        .map(([name, value]) => `${name}="${value}"`)
-        .join(" ")}>`,
-  )
-  .join("\n");
-
 const head = defineHead({ origin: ORIGIN, siteName: "Carrel", image: CARD, locale: "en_US" });
 
 /**
@@ -394,6 +386,7 @@ ${headHtml([...head({ path, title, fullTitle: true, description, noindex: !index
 ${ICON_LINKS}
 <link rel="stylesheet" href="/site.css">
 <script src="/theme.js" integrity="${integrity.theme}" crossorigin="anonymous"></script>
+${EDGE_TAGS}
 </head>
 <body>
 ${header(path === "/" ? "Home" : undefined)}
