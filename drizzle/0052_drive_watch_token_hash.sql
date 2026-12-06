@@ -1,5 +1,5 @@
 -- The Drive change channel's token is now kept as a SHA-256 hash, not as text. Google sends the token back on every
--- notice (X-Goog-Channel-Token) and Carrel only has to recognise it, so a reader of D1 no longer gets a value that
+-- notice (X-Goog-Channel-Token) and Carrel only has to recognize it, so a reader of D1 no longer gets a value that
 -- would let them replay notices. The token is a random UUID, so a plain SHA-256 is enough (there is nothing to guess
 -- and nothing to brute-force).
 --
