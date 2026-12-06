@@ -6,19 +6,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { Link, ButtonLink, routerRenderLink } from "capsomer/react/link";
-import { RowList } from "capsomer/react/row-list";
-import { FlagRow } from "~/components/editor/flags-panel";
 import { Alert, Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
-import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
-import { DraftConfirms, OwnDraftBanner } from "~/components/draft-confirms";
+import { useConfirmAction } from "capsomer/react/confirm-dialog";
+import { OwnDraftBanner } from "~/components/draft-confirms";
 import { Disclosure } from "capsomer/react/disclosure";
-import { Field } from "capsomer/react/field";
-import { Select } from "capsomer/react/select";
 import { useMessage } from "capsomer/react/message";
 import { Panel } from "capsomer/react/panel";
-import { Pill, Status } from "capsomer/react/status";
-import { Time } from "capsomer/react/time";
+import { Pill } from "capsomer/react/status";
 import { PageHead } from "capsomer/react/page-head";
 
 import { AiJobButtons, type AiJobAnswer } from "capsomer/react/ai-job-buttons";
@@ -31,48 +26,25 @@ import { joinSource, splitSource } from "@drdustinedwards/site-helpers/frontmatt
 import { useSaveShortcut, useTypingRecede } from "capsomer/react/editor-workspace";
 import { Binder } from "~/components/writing/binder";
 
-import {
-  bookRepo,
-  checkDraft,
-  indexedFile,
-  listFiles,
-  listFindings,
-  requireBookFile,
-  saveBookFile,
-  type BookWrite,
-} from "~/lib/books.server";
-import { AiRefusal, dismissFinding, listAiDraftSources, readAiDraft } from "~/lib/ai.server";
-import { bringInDoc, readDocLink, sendToDoc } from "~/lib/google/book-docs.server";
-import { GOOGLE_DOC } from "~/lib/google/docs.server";
-import { listManuscripts } from "~/lib/google/drive.server";
-import { ServiceAccountRefused } from "~/lib/google/service-account.server";
-import { roomNames } from "~/lib/comments.server";
-import { discardDraft, readDraft, readOwnDraft } from "~/lib/content.server";
-import type { RoomViewer } from "@dustinedwards/site-runtime/doc-room";
-import { getEnv, getViewer } from "~/lib/context";
-import type { Finding } from "~/lib/novels/checks";
-import { parseFile } from "~/lib/novels/frontmatter";
-import {
-  countProseWords,
-  fileKindOf,
-  labelFor,
-  TEMPLATES,
-  titleFromSegment,
-} from "~/lib/novels/layout";
-import { can } from "~/lib/roles";
-import { openRoom, replaceRoom, roomPath, roomVersion, saveRoom } from "~/lib/rooms.server";
-import { addUntyped, clearUntyped, untypedField } from "~/lib/writing.server";
-import { binderTree } from "~/lib/writing/binder";
-import { confirmationRequired, confirmationSatisfied } from "@dustinedwards/site-runtime/confirm";
-import { readForm } from "~/lib/form.server";
+import { countProseWords, titleFromSegment } from "~/lib/novels/layout";
+
+import { BookFileDialogs, type Ask } from "~/components/writing/book-file-dialogs";
+import { FileChecksTab, GoogleDocPanel } from "~/components/writing/book-file-panels";
+import { loadBookFile } from "~/lib/book-file/page.server";
+import type { ActionResult } from "./book.file.action";
 
 import type { Route } from "./+types/book.file";
-import { normalizeNewlines, plural } from "@drdustinedwards/site-helpers/text";
+import { plural } from "@drdustinedwards/site-helpers/text";
 
-import { errorMessage } from "@dustinedwards/site-runtime/log";
 import "capsomer/editor-workspace.css";
 import "capsomer/ai-job-buttons.css";
 import "capsomer/inspector.css";
+export function loader(args: Route.LoaderArgs): ReturnType<typeof loadBookFile> {
+  return loadBookFile(args);
+}
+
+export { action } from "./book.file.action";
+
 export function meta({ loaderData: data }: Route.MetaArgs) {
   return [
     {
@@ -81,284 +53,6 @@ export function meta({ loaderData: data }: Route.MetaArgs) {
   ];
 }
 
-function starter(path: string, name: string | null, bookName: string): string {
-  const kind = fileKindOf(path);
-  const fallback = titleFromSegment(path.split("/").pop()!.replace(/\.md$/, ""));
-  if (kind === "scene") return TEMPLATES.scene("");
-  if (kind === "character" || kind === "place" || kind === "rule")
-    return TEMPLATES[kind](name?.trim() || fallback);
-  if (kind === "book")
-    return ["---", `title: ${bookName}`, "author:", "language: en", "---", "", ""].join("\n");
-  return `# ${fallback}\n\n`;
-}
-
-export async function loader({ params, request, context }: Route.LoaderArgs) {
-  const env = getEnv(context);
-  const viewer = getViewer(context);
-  const { project, path } = await requireBookFile(env.DB, viewer, params, "read");
-
-  const { repo, detail } = bookRepo(env);
-  let git: { source: string; sha: string } | null = null;
-  let gitError: string | null = null;
-  if (repo) {
-    try {
-      git = await repo.read(`${project.book}/${path}`);
-    } catch (error) {
-      gitError = `Git did not answer (${errorMessage(error)}), so this shows Carrel's index.`;
-    }
-  }
-  // Without Git, the index's copy stands in, read-only for saving but fine for reading.
-  const file = git ?? (!repo || gitError ? await indexedFile(env.DB, project, path) : null);
-  const canEdit = can(project.role, "edit");
-  const fresh = !file && !(await readDraft(env.DB, project, viewer, path));
-  if (fresh && !canEdit) throw new Response("Not found", { status: 404 });
-
-  // Everyone on the book works on the file in its room, started the first time from Git (or the
-  // index standing in for it), or from the template for a new file.
-  const opened = await openRoom(env, project, viewer, path, {
-    dialect: "plain",
-    current: file ? { source: file.source, version: file.sha } : null,
-    starter: starter(path, new URL(request.url).searchParams.get("name"), project.name),
-  });
-  const roomViewer: RoomViewer = {
-    id: viewer.id,
-    name: viewer.name || viewer.email,
-    access: canEdit ? "edit" : "suggest",
-    ...(project.role === "owner" ? { deletesAny: true } : {}),
-  };
-
-  const kind = fileKindOf(path);
-  const source = opened?.source ?? file?.source ?? "";
-
-  const indexed = await listFiles(env.DB, project);
-  let bible: { path: string; name: string; kind: string; body: string }[] = [];
-  if (kind === "scene") {
-    const { data } = parseFile(source);
-    const names = [
-      data.pov,
-      data.location,
-      ...(Array.isArray(data.characters) ? data.characters : []),
-    ]
-      .filter((n): n is string => typeof n === "string" && n.trim() !== "")
-      .map((n) => n.trim().toLowerCase());
-    const matched = indexed.flatMap(({ path, kind, meta }) => {
-      if (meta.kind === "rule") return [{ path, kind, name: meta.entry.name }];
-      if (meta.kind !== "character" && meta.kind !== "place") return [];
-      const hit = [meta.entry.name, ...meta.entry.aliases].some((n) =>
-        names.includes(n.toLowerCase()),
-      );
-      return hit ? [{ path, kind, name: meta.entry.name }] : [];
-    });
-    bible = await Promise.all(
-      matched.map(async (m) => ({
-        ...m,
-        body: parseFile((await indexedFile(env.DB, project, m.path))?.source ?? "")
-          .body.trim()
-          .slice(0, 600),
-      })),
-    );
-  }
-
-  const docs =
-    viewer.isOwner && canEdit && opened
-      ? (await listManuscripts(env.DB, viewer))
-          .filter((m) => m.mimeType === GOOGLE_DOC)
-          .map((m) => ({ id: m.fileId, name: m.name, url: m.webViewLink }))
-      : null;
-  const link = docs ? await readDocLink(env.DB, project.id, path) : null;
-
-  return {
-    project: { slug: project.slug, name: project.name, book: project.book },
-    docs,
-    docLink: link
-      ? {
-          id: link.docId,
-          name: docs?.find((d) => d.id === link.docId)?.name ?? "the Doc",
-          url: docs?.find((d) => d.id === link.docId)?.url ?? null,
-          syncedAt: link.syncedAt,
-        }
-      : null,
-    path,
-    kind,
-    label: labelFor(path),
-    canEdit,
-    canPublish: can(project.role, "publish"),
-    connected: repo !== null,
-    connectionDetail: detail ?? gitError,
-    source,
-    baseVersion: opened?.version ?? file?.sha ?? null,
-    version: git?.sha ?? file?.sha ?? null,
-    unsaved: opened?.unsaved ?? false,
-    ownDraft: opened?.ownDraft ?? null,
-    // Git moved on since the room's copy was started: saving it would be refused as stale.
-    behind: opened?.behind ?? false,
-    room: opened
-      ? {
-          path: roomPath("b", project.slug, path),
-          viewer: roomViewer,
-          names: await roomNames(env.DB, project.id),
-        }
-      : null,
-    findings: await listFindings(env.DB, project, { path }),
-    problems: parseFile(source).problems,
-    bible,
-    binder: binderTree(indexed, `/b/${project.slug}`),
-    // AI drafts an AI session saved beside this person's own, with their text: never committed.
-    aiDrafts: await listAiDraftSources(env.DB, project, viewer, path),
-  };
-}
-
-/** What Google or the Docs rules refused, to say on the page; anything else is a fault and goes on up. */
-function refusalOf(error: unknown): string {
-  if (error instanceof AiRefusal || error instanceof ServiceAccountRefused) return error.message;
-  throw error;
-}
-
-type ActionResult =
-  | { intent: "discard"; discarded: true }
-  | { intent: "check"; findings: Finding[] }
-  | { intent: "dismiss"; dismissed: number }
-  | { intent: "use-ai-draft"; used: number }
-  | { intent: "save"; outcome: BookWrite }
-  | {
-      intent: "bring-in-doc";
-      brought?: Awaited<ReturnType<typeof bringInDoc>>;
-      refused?: string;
-    }
-  | {
-      intent: "send-to-doc";
-      sent?: Awaited<ReturnType<typeof sendToDoc>>;
-      refused?: string;
-    };
-
-export async function action({
-  params,
-  request,
-  context,
-}: Route.ActionArgs): Promise<ActionResult> {
-  const env = getEnv(context);
-  const viewer = getViewer(context);
-  const { project, path } = await requireBookFile(env.DB, viewer, params, "read");
-  const form = await readForm(request);
-  const intent = String(form.get("intent") ?? "");
-  const source = normalizeNewlines(String(form.get("source") ?? ""));
-
-  switch (intent) {
-    case "discard": {
-      if (!confirmationSatisfied(form)) throw confirmationRequired();
-      // Everyone in the room goes back to Git's text.
-      const { repo } = bookRepo(env);
-      const git = repo ? await repo.read(`${project.book}/${path}`).catch(() => null) : null;
-      const file = git ?? (await indexedFile(env.DB, project, path));
-      if (!file)
-        throw new Response("Only a file in Git has a version to go back to.", {
-          status: 400,
-        });
-      await replaceRoom(env, project, viewer, path, {
-        markdown: file.source,
-        version: file.sha,
-      });
-      await clearUntyped(env.DB, project.id, viewer.id, path);
-      return { intent, discarded: true };
-    }
-    case "use-own-draft": {
-      if (!confirmationSatisfied(form)) throw confirmationRequired();
-      const own = await readOwnDraft(env.DB, project, viewer, path);
-      if (!own) throw new Response("That draft is gone.", { status: 404 });
-      await replaceRoom(env, project, viewer, path, {
-        markdown: own.source,
-        version: (await roomVersion(env, project, path)) ?? own.baseVersion,
-        unsaved: true,
-      });
-      await discardDraft(env.DB, project, viewer, path);
-      return { intent: "discard", discarded: true };
-    }
-    case "drop-own-draft":
-      if (!confirmationSatisfied(form)) throw confirmationRequired();
-      await discardDraft(env.DB, project, viewer, path);
-      return { intent: "discard", discarded: true };
-    case "check":
-      return {
-        intent,
-        findings: await checkDraft(env.DB, project, path, source),
-      };
-    case "dismiss": {
-      if (!confirmationSatisfied(form)) throw confirmationRequired();
-      const id = Number(form.get("finding"));
-      if (!Number.isInteger(id)) throw new Response("Bad request", { status: 400 });
-      await dismissFinding(env.DB, project, viewer, id);
-      return { intent, dismissed: id };
-    }
-    case "use-ai-draft": {
-      if (!confirmationSatisfied(form)) throw confirmationRequired();
-      // The person's decision: the AI draft's text becomes the working copy in the room, to edit and save.
-      const id = Number(form.get("draft"));
-      if (!Number.isInteger(id)) throw new Response("Bad request", { status: 400 });
-      const ai = await readAiDraft(env.DB, project, viewer, path, id);
-      await replaceRoom(env, project, viewer, path, {
-        markdown: ai.source,
-        version: (await roomVersion(env, project, path)) ?? ai.baseVersion,
-        unsaved: true,
-      });
-      // The AI's words were not typed, so they never count toward the day (ruling 6).
-      await addUntyped(
-        env.DB,
-        project.id,
-        viewer.id,
-        path,
-        countProseWords(parseFile(ai.source).body),
-      );
-      return { intent, used: id };
-    }
-    case "bring-in-doc": {
-      if (!confirmationSatisfied(form)) throw confirmationRequired();
-      const doc = String(form.get("doc") ?? "");
-      if (!doc) throw new Response("Bad request", { status: 400 });
-      try {
-        const brought = await bringInDoc(env, project, viewer, path, doc);
-        // The Doc's words came in, not typed here, so they never count toward the day (ruling 6).
-        await addUntyped(env.DB, project.id, viewer.id, path, countProseWords(brought.text));
-        return { intent, brought };
-      } catch (error) {
-        return { intent, refused: refusalOf(error) };
-      }
-    }
-    case "send-to-doc":
-      try {
-        return { intent, sent: await sendToDoc(env, project, { viewer, client: "Desk" }, path) };
-      } catch (error) {
-        return { intent, refused: refusalOf(error) };
-      }
-    case "save": {
-      const { repo, detail } = bookRepo(env);
-      if (!repo)
-        return {
-          intent,
-          outcome: {
-            ok: false,
-            reason: "failed",
-            message: `${detail} The text is kept here in Carrel.`,
-          },
-        };
-      const untyped = untypedField(form.get("untyped"));
-      return {
-        intent,
-        outcome: await saveRoom(env, project, viewer, path, (text, expectedVersion, others) =>
-          saveBookFile(env.DB, repo, project, viewer, path, {
-            source: text,
-            expectedVersion,
-            untyped,
-            shared: others,
-          }),
-        ),
-      };
-    }
-    default:
-      throw new Response("Bad request", { status: 400 });
-  }
-}
-
-/** A check writes nothing the page shows, so the page has nothing to reload and Git is not asked. */
 export function shouldRevalidate({
   formData,
   defaultShouldRevalidate,
@@ -371,11 +65,6 @@ export function shouldRevalidate({
 export default function BookFileRoute({ loaderData }: Route.ComponentProps) {
   return <BookFile key={`${loaderData.project.slug}/${loaderData.path}`} data={loaderData} />;
 }
-
-type Ask = {
-  kind: "discard" | "drop-draft" | "put-draft" | "dismiss" | "use-ai" | "bring-doc";
-  id?: number;
-};
 
 function BookFile({ data }: { data: Route.ComponentProps["loaderData"] }) {
   // `?tab=checks` opens the inspector on that tab (a link from Home's flags lands on the checks).
@@ -624,71 +313,18 @@ function BookFile({ data }: { data: Route.ComponentProps["loaderData"] }) {
                   </div>
                 </Panel>
               ) : null}
-              {data.docs ? (
-                <Panel
-                  title="Google Doc"
-                  src={
-                    data.docLink ? (
-                      <>
-                        Last met <Time at={data.docLink.syncedAt} />
-                      </>
-                    ) : undefined
-                  }
-                >
-                  <div className="cap-stack" data-gap="4">
-                    {data.docLink ? (
-                      <p className="app-note">
-                        Brought in from{" "}
-                        {data.docLink.url ? (
-                          <a href={data.docLink.url} target="_blank" rel="noopener noreferrer">
-                            {data.docLink.name}
-                          </a>
-                        ) : (
-                          data.docLink.name
-                        )}
-                        .
-                      </p>
-                    ) : null}
-                    <Field label="Doc" size="short">
-                      <Select
-                        name="doc"
-                        value={chosen}
-                        onChange={(event) => setChosen(event.currentTarget.value)}
-                        options={[
-                          { value: "", label: "Choose a Doc", disabled: true },
-                          ...data.docs.map((d) => ({
-                            value: d.id,
-                            label: d.name,
-                          })),
-                        ]}
-                      />
-                    </Field>
-                    <div className="cap-cluster">
-                      <Button
-                        pending={docs.state !== "idle"}
-                        disabledReason={chosen ? undefined : "Choose a Doc first."}
-                        onClick={(event) => asking.ask({ kind: "bring-doc" }, event.currentTarget)}
-                      >
-                        Bring in the Doc
-                      </Button>
-                      {data.docLink ? (
-                        <Button
-                          pending={docs.state !== "idle"}
-                          onClick={() =>
-                            void room
-                              .flush()
-                              .then(() =>
-                                docs.submit({ intent: "send-to-doc" }, { method: "post" }),
-                              )
-                          }
-                        >
-                          Send to the Doc
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                </Panel>
-              ) : null}
+              <GoogleDocPanel
+                data={data}
+                chosen={chosen}
+                setChosen={setChosen}
+                pending={docs.state !== "idle"}
+                ask={(opener) => asking.ask({ kind: "bring-doc" }, opener)}
+                sendToDoc={() =>
+                  void room
+                    .flush()
+                    .then(() => docs.submit({ intent: "send-to-doc" }, { method: "post" }))
+                }
+              />
             </>
           }
           tabs={[
@@ -710,90 +346,14 @@ function BookFile({ data }: { data: Route.ComponentProps["loaderData"] }) {
               label: "Checks",
               count: openFlags,
               content: (
-                <div className="cap-stack" data-gap="6">
-                  <Panel title="Flags" count={openFlags} id="flags">
-                    <div className="cap-stack" data-gap="4">
-                      {data.findings.length === 0 ? (
-                        <p>None.</p>
-                      ) : (
-                        <RowList label="Flags on this file" gap="xs">
-                          {data.findings.map((f) => (
-                            <FlagRow
-                              key={f.id}
-                              flag={f}
-                              meta={f.line ? `line ${f.line}` : undefined}
-                              onDismiss={
-                                data.canPublish
-                                  ? (button) => asking.ask({ kind: "dismiss", id: f.id }, button)
-                                  : null
-                              }
-                            />
-                          ))}
-                        </RowList>
-                      )}
-                      {checked ? (
-                        <div role="status" className="cap-stack" data-gap="4">
-                          <h3 className="app-subhead">This text, checked now</h3>
-                          {checked.length === 0 ? (
-                            <p>Nothing flagged.</p>
-                          ) : (
-                            <RowList label="This text, checked now" gap="xs">
-                              {checked.map((f, i) => (
-                                <FlagRow
-                                  key={i}
-                                  flag={f}
-                                  status={<Status tone="warn">Found</Status>}
-                                  meta={f.line ? `line ${f.line}` : undefined}
-                                />
-                              ))}
-                            </RowList>
-                          )}
-                        </div>
-                      ) : null}
-                    </div>
-                  </Panel>
-                  {data.aiDrafts.length > 0 ? (
-                    <Panel title="AI drafts" count={data.aiDrafts.length}>
-                      <div className="cap-stack" data-gap="4">
-                        {data.aiDrafts.map((d) => (
-                          <Disclosure
-                            key={d.id}
-                            summary={
-                              <>
-                                {d.client}{" "}
-                                <span className="cap-muted">
-                                  <Time at={d.createdAt} /> · {d.words} words
-                                </span>
-                              </>
-                            }
-                          >
-                            {d.note ? <p>{d.note}</p> : null}
-                            <p className="app-bible-body">{d.source}</p>
-                            <div className="cap-cluster">
-                              <ButtonLink
-                                size="sm"
-                                to={`${base}/h/${data.path}?compare=ai&ai=${d.id}`}
-                              >
-                                Compare with yours
-                              </ButtonLink>
-                              {data.canEdit ? (
-                                <Button
-                                  size="sm"
-                                  pending={busy}
-                                  onClick={(event) =>
-                                    asking.ask({ kind: "use-ai", id: d.id }, event.currentTarget)
-                                  }
-                                >
-                                  Use as the working copy
-                                </Button>
-                              ) : null}
-                            </div>
-                          </Disclosure>
-                        ))}
-                      </div>
-                    </Panel>
-                  ) : null}
-                </div>
+                <FileChecksTab
+                  data={data}
+                  openFlags={openFlags}
+                  checked={checked}
+                  busy={busy}
+                  base={base}
+                  ask={(ask, opener) => asking.ask(ask, opener)}
+                />
               ),
             },
             commentsTab(data.room ? editing.panels : null),
@@ -843,73 +403,13 @@ function BookFile({ data }: { data: Route.ComponentProps["loaderData"] }) {
         />
       </div>
 
-      <DraftConfirms asking={asking} send={send} />
-      <ConfirmDialog
-        {...asking.props}
-        open={asking.subject?.kind === "discard"}
-        title="Discard the unsaved changes?"
-        lead="The text goes back to Git's version for everyone working on it, and every change since the last save is lost, suggestions too. This cannot be undone."
-        body={[]}
-        action="Discard unsaved changes"
-        perform={async () => {
-          await send("discard", { confirmed: "1" });
-        }}
-      />
-      <ConfirmDialog
-        {...asking.props}
-        open={asking.subject?.kind === "dismiss"}
-        title="Dismiss this flag?"
-        lead="A dismissed flag no longer holds export, and it cannot be reopened."
-        body={
-          asking.subject?.id !== undefined
-            ? [data.findings.find((f) => f.id === asking.subject?.id)?.message ?? ""]
-            : []
-        }
-        action="Dismiss flag"
-        perform={async () => {
-          if (asking.subject?.id !== undefined)
-            await writer.submit(
-              {
-                intent: "dismiss",
-                finding: String(asking.subject.id),
-                confirmed: "1",
-              },
-              { method: "post" },
-            );
-        }}
-      />
-      <ConfirmDialog
-        {...asking.props}
-        open={asking.subject?.kind === "bring-doc"}
-        title="Bring in the Doc?"
-        lead="Its text replaces the text everyone here is working on, with Google's open suggestions and comments as Carrel's, which you then edit and save as usual. Changes since the last save are not kept, and comments from an earlier bring-in are replaced."
-        body={[data.docs?.find((d) => d.id === chosen)?.name ?? ""]}
-        action="Replace the text"
-        perform={async () => {
-          await docs.submit(
-            { intent: "bring-in-doc", doc: chosen, confirmed: "1" },
-            { method: "post" },
-          );
-        }}
-      />
-      <ConfirmDialog
-        {...asking.props}
-        open={asking.subject?.kind === "use-ai"}
-        title="Use the AI draft as the working copy?"
-        lead="Its text replaces the text everyone here is working on, which you then edit and save as usual. Changes since the last save are not kept."
-        body={[]}
-        action="Replace the text"
-        perform={async () => {
-          if (asking.subject?.id !== undefined)
-            await writer.submit(
-              {
-                intent: "use-ai-draft",
-                draft: String(asking.subject.id),
-                confirmed: "1",
-              },
-              { method: "post" },
-            );
-        }}
+      <BookFileDialogs
+        data={data}
+        asking={asking}
+        writer={writer}
+        docs={docs}
+        send={send}
+        chosen={chosen}
       />
     </div>
   );
