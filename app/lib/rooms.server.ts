@@ -16,7 +16,7 @@ import { and, desc, eq, gt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { changeContributors, changes, drafts, people, rooms } from "~/db/schema";
-import type { JsonDoc } from "capsomer/behavior/collab-editor";
+import { roomSchema, suggestions, type JsonDoc } from "capsomer/behavior/collab-editor";
 import type { Dialect } from "capsomer/behavior/rich-editor";
 import { draftOf } from "~/lib/content.server";
 import { requireCan, type Viewer } from "~/lib/people.server";
@@ -25,7 +25,7 @@ import { roomName, roomViewer } from "~/lib/editor/room-protocol";
 
 type Where = { id: number; role: Role };
 
-function stub(env: Env, projectId: number, itemId: string) {
+function stub(env: Pick<Env, "DOC_ROOM">, projectId: number, itemId: string) {
   return getServerByName(env.DOC_ROOM, roomName(projectId, itemId));
 }
 
@@ -130,6 +130,28 @@ export async function hasRoom(db: D1Database, projectId: number, itemId: string)
     .where(and(eq(rooms.projectId, projectId), eq(rooms.itemId, itemId)))
     .get();
   return Boolean(row);
+}
+
+/**
+ * What a file's room holds that no one has saved: `unsaved` text, and `suggestions` still open. Both
+ * live only in the room, so a write that goes around it (an import, a rename, a move) would strand them.
+ * A file nobody has opened has neither.
+ */
+export async function roomWork(
+  env: Pick<Env, "DB" | "DOC_ROOM">,
+  project: Where,
+  itemId: string,
+): Promise<{ unsaved: boolean; suggestions: number }> {
+  if (!(await hasRoom(env.DB, project.id, itemId))) return { unsaved: false, suggestions: 0 };
+  const room = await stub(env, project.id, itemId);
+  const status = await room.status();
+  if (!status.seeded) return { unsaved: false, suggestions: 0 };
+  const text = await room.json();
+  let open = 0;
+  if (text !== null)
+    for (const runs of suggestions(roomSchema(), JSON.parse(text) as JsonDoc).values())
+      open += new Set(runs.map((r) => r[1])).size;
+  return { unsaved: status.markdown !== status.meta.saved, suggestions: open };
 }
 
 /**

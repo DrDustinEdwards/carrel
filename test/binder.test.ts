@@ -271,7 +271,7 @@ describe("reordering a book", () => {
     )
       .bind(project.id, A1, viewer.id)
       .run();
-    const result = await reorderBook(testEnv.DB, gh.repo, project, viewer, swapped());
+    const result = await reorderBook(testEnv, gh.repo, project, viewer, swapped());
     expect(result).toMatchObject({
       ok: true,
       renames: [
@@ -314,7 +314,7 @@ describe("reordering a book", () => {
       source: "half done",
       baseVersion: gh.files.get(`${SLUG}/${A1}`)!.sha,
     });
-    const held = await reorderBook(testEnv.DB, gh.repo, project, viewer, swapped());
+    const held = await reorderBook(testEnv, gh.repo, project, viewer, swapped());
     expect(held).toMatchObject({
       ok: false,
       reason: "draft",
@@ -327,13 +327,13 @@ describe("reordering a book", () => {
     )
       .bind(project.id, A1)
       .run();
-    expect(await reorderBook(testEnv.DB, gh.repo, project, viewer, swapped())).toMatchObject({
+    expect(await reorderBook(testEnv, gh.repo, project, viewer, swapped())).toMatchObject({
       ok: false,
       reason: "draft",
     });
     const reader = await as("reader@test.invalid");
     await expect(
-      reorderBook(testEnv.DB, gh.repo, reader.project, reader.viewer, swapped()),
+      reorderBook(testEnv, gh.repo, reader.project, reader.viewer, swapped()),
     ).rejects.toMatchObject({ status: 403 });
   });
 
@@ -341,12 +341,12 @@ describe("reordering a book", () => {
     await refresh();
     const { viewer, project } = await as("owner@test.invalid", "edit");
     expect(
-      await reorderBook(testEnv.DB, gh.repo, project, viewer, [
+      await reorderBook(testEnv, gh.repo, project, viewer, [
         { chapter: "01-arrival", scenes: [A1] },
       ]),
     ).toMatchObject({ ok: false, reason: "stale" });
     await gh.commitElsewhere(`${SLUG}/${A1}`, scene("Nell", "Changed elsewhere."));
-    expect(await reorderBook(testEnv.DB, gh.repo, project, viewer, swapped())).toMatchObject({
+    expect(await reorderBook(testEnv, gh.repo, project, viewer, swapped())).toMatchObject({
       ok: false,
       reason: "conflict",
     });
@@ -472,7 +472,7 @@ describe("a file's history", () => {
       expectedVersion: opened.sha,
     });
     expect(saved.ok).toBe(true);
-    await reorderBook(testEnv.DB, gh.repo, project, viewer, swapped());
+    await reorderBook(testEnv, gh.repo, project, viewer, swapped());
     const moved = "chapters/01-arrival/02-the-gate.md";
     await gh.commitElsewhere(
       `${SLUG}/${moved}`,

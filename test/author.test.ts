@@ -114,13 +114,13 @@ describe("an Author", () => {
     const reviewer = await addPerson("reviewer@test.invalid", { reviewer: true });
     const book = await addBook("novel");
     const person = (await viewerFor(AUTHOR)).id;
-    await expect(setProjectRole(testEnv.DB, owner, agent, projectId, "author")).rejects.toThrow(
+    await expect(setProjectRole(testEnv, owner, agent, projectId, "author")).rejects.toThrow(
       /never publish/,
     );
-    await expect(setProjectRole(testEnv.DB, owner, reviewer, projectId, "author")).rejects.toThrow(
+    await expect(setProjectRole(testEnv, owner, reviewer, projectId, "author")).rejects.toThrow(
       /reviewer/,
     );
-    await expect(setProjectRole(testEnv.DB, owner, person, book, "author")).rejects.toThrow(/book/);
-    await setProjectRole(testEnv.DB, owner, agent, projectId, "editor");
+    await expect(setProjectRole(testEnv, owner, person, book, "author")).rejects.toThrow(/book/);
+    await setProjectRole(testEnv, owner, agent, projectId, "editor");
   });
 });

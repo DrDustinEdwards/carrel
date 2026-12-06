@@ -7,6 +7,7 @@
 // syncAccess (access-sync.server.ts), which posts the whole allow list to Capsid. Adding a person
 // changes nothing there, since a person with no role is not on the list.
 
+import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { isEmail } from "@dustinedwards/site-runtime/email";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -32,6 +33,17 @@ function requireOwner(viewer: Viewer) {
 
 /** Who a change may have taken out of Access, for syncAccess to free their seats. */
 export type AccessChange = { removed: string[] };
+
+/** What a role or disable change reads: the database, and the admin roster (ADMIN_EMAIL, CO_OWNER_EMAILS) that decides who is an Owner. */
+type PeopleEnv = { DB: D1Database; ADMIN_EMAIL?: string; CO_OWNER_EMAILS?: string };
+
+/** The admin roster is the Owner's use of Carrel, not a row: a co-owner can only be removed from CO_OWNER_EMAILS, never marked disabled or given a project role here (findViewer would still let them in). */
+function refuseAdmin(env: PeopleEnv, email: string) {
+  if (isAdminEmail(env, email))
+    throw new PeopleRefusal(
+      `${email} is an Owner (the admin roster), so this cannot change their access. Remove them from CO_OWNER_EMAILS to take it away.`,
+    );
+}
 
 export type PersonRow = {
   id: number;
@@ -176,18 +188,20 @@ async function target(db: D1Database, personId: number) {
  * a book, which has no posts.
  */
 export async function setProjectRole(
-  db: D1Database,
+  env: PeopleEnv,
   viewer: Viewer,
   personId: number,
   projectId: number,
   role: MemberRole | null,
 ): Promise<AccessChange> {
   requireOwner(viewer);
+  const db = env.DB;
   const person = await target(db, personId);
   if (person.isOwner)
     throw new PeopleRefusal(
       "The Owner's role cannot be changed: the Owner is the Owner on every project.",
     );
+  refuseAdmin(env, person.email);
   if ((role === "editor" || role === "author") && person.isReviewer) {
     throw new PeopleRefusal(
       `${person.email} is a reviewer. Reviewers read and flag only, so they can be a Reader, never an Editor or an Author.`,
@@ -233,12 +247,13 @@ type ShareResult = { email: string; added: boolean; change: AccessChange };
  * rules are addPerson's and setProjectRole's, so the People page and this panel cannot disagree.
  */
 async function shareProject(
-  db: D1Database,
+  env: PeopleEnv,
   viewer: Viewer,
   projectId: number,
   input: { email: string; name: string; role: string },
 ): Promise<ShareResult> {
   requireOwner(viewer);
+  const db = env.DB;
   if (!isMemberRole(input.role)) throw new PeopleRefusal("Choose a role.");
   const email = input.email.trim().toLowerCase();
   const existing = await drizzle(db)
@@ -252,7 +267,7 @@ async function shareProject(
     return {
       email,
       added: !existing,
-      change: await setProjectRole(db, viewer, id, projectId, input.role),
+      change: await setProjectRole(env, viewer, id, projectId, input.role),
     };
   } catch (error) {
     // A new person the role was refused for (Author on a book) is not left behind with no role.
@@ -273,7 +288,7 @@ export async function shareFromForm(
   form: FormData,
 ): Promise<ShareAnswer> {
   try {
-    const shared = await shareProject(env.DB, viewer, projectId, {
+    const shared = await shareProject(env, viewer, projectId, {
       email: String(form.get("email") ?? ""),
       name: String(form.get("name") ?? ""),
       role: String(form.get("role") ?? ""),
@@ -296,17 +311,18 @@ export async function shareFromForm(
  * to undo it.
  */
 export async function setDisabled(
-  db: D1Database,
+  env: PeopleEnv,
   viewer: Viewer,
   personId: number,
   disabled: boolean,
   now = new Date(),
 ): Promise<AccessChange> {
   requireOwner(viewer);
-  const person = await target(db, personId);
+  const person = await target(env.DB, personId);
   if (person.isOwner || person.id === viewer.id)
     throw new PeopleRefusal("The Owner cannot be disabled.");
-  await drizzle(db)
+  refuseAdmin(env, person.email);
+  await drizzle(env.DB)
     .update(people)
     .set({ disabledAt: disabled ? now.toISOString() : null })
     .where(

@@ -75,7 +75,7 @@ import { type PostField, type SearchField } from "@dustinedwards/site-api/frontm
 import { listSections } from "~/lib/legal.server";
 import { kindNoun, kindWord } from "~/lib/kind-words";
 import { siteState } from "~/lib/save-state";
-import { importFromDocs, lastSentDoc, sendToDocs } from "~/lib/google/drive.server";
+import { importFromDocs, lastSentDoc, sendToDocs } from "~/lib/google/send-docs.server";
 import { isConnected } from "~/lib/google/oauth.server";
 import { pageStats } from "~/lib/google/search-console.server";
 import { GoogleNotConnected } from "~/lib/google/service-account.server";

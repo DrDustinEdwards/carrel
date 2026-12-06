@@ -4,13 +4,14 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 import { isoDay } from "@drdustinedwards/site-helpers/xml";
-import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { socialPosts } from "~/db/schema";
 
 import { credentialsFor, postOriginal, xCostMills } from "./platforms.server";
-import { updatePost, type Account, type Fetch, type TickResult } from "./queue.server";
+import { updatePost } from "./decide.server";
+import type { Account, Fetch, TickResult } from "./queue.server";
 
 export function dayStart(now: Date): string {
   return `${isoDay(now)}T00:00:00.000Z`;
@@ -20,6 +21,36 @@ function monthStart(now: Date): string {
   return `${monthKey(now)}-01T00:00:00.000Z`;
 }
 
+/** The row as a send's claim leaves it: still queued, with sent_at set. Only a Reject made before the claim can precede it. */
+const claimed = and(eq(socialPosts.status, "queued"), isNotNull(socialPosts.sentAt));
+
+/** A claim this old is a send whose Worker died: the platform may or may not have the post. */
+const STALE_CLAIM_MS = 15 * 60_000;
+
+/**
+ * Posts claimed and never finished. They are not sent again (the platform may have taken them, and a second post is
+ * worse than a missed one) and not left behind the claim for good: they are marked failed, for a person to check the
+ * account and post by hand.
+ */
+async function sweepStaleClaims(env: Env, account: Account, now: Date) {
+  const cutoff = new Date(now.getTime() - STALE_CLAIM_MS).toISOString();
+  await drizzle(env.DB)
+    .update(socialPosts)
+    .set({
+      status: "failed",
+      error:
+        "Interrupted while sending. Check the account before posting it again: it may have gone out.",
+    })
+    .where(
+      and(
+        eq(socialPosts.accountId, account.id),
+        eq(socialPosts.status, "queued"),
+        lt(socialPosts.sentAt, cutoff),
+      ),
+    )
+    .run();
+}
+
 export async function sendQueued(
   env: Env,
   account: Account,
@@ -27,6 +58,7 @@ export async function sendQueued(
   fetcher: Fetch,
   result: TickResult,
 ) {
+  await sweepStaleClaims(env, account, now);
   const d = drizzle(env.DB);
   const queued = await d
     .select()
@@ -88,20 +120,30 @@ export async function sendQueued(
     if (!claim.meta.changes) continue;
     try {
       const id = await postOriginal(creds, post.text, fetcher, now.getTime());
-      await updatePost(env.DB, post.id, {
-        status: "sent",
-        platformPostId: id,
-        costMills: cost,
-        sentAt: now.toISOString(),
-        error: null,
-      });
+      await updatePost(
+        env.DB,
+        post.id,
+        {
+          status: "sent",
+          platformPostId: id,
+          costMills: cost,
+          sentAt: now.toISOString(),
+          error: null,
+        },
+        claimed,
+      );
       today++;
       spent += cost;
       last = now.getTime();
       result.sent++;
     } catch (error) {
       const message = errorMessage(error);
-      await updatePost(env.DB, post.id, { status: "failed", error: message, sentAt: null });
+      await updatePost(
+        env.DB,
+        post.id,
+        { status: "failed", error: message, sentAt: null },
+        claimed,
+      );
       result.errors.push(`${account.key}: ${message}`);
     }
   }
