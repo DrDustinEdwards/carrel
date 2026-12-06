@@ -9,12 +9,11 @@ import { finishAuth, oauthConnection, startAuth } from "~/lib/google/oauth.serve
 import {
   CARREL_FOLDER,
   createGoogleDoc,
-  importFromDocs,
   listManuscripts,
   refreshManuscripts,
   searchManuscripts,
-  sendToDocs,
 } from "~/lib/google/drive.server";
+import { importFromDocs, sendToDocs } from "~/lib/google/send-docs.server";
 import { refreshGoogle } from "~/lib/google/refresh.server";
 import { trashCarrelFile } from "~/lib/google/trash.server";
 import { pageStats, refreshSearchConsole } from "~/lib/google/search-console.server";

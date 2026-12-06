@@ -23,12 +23,8 @@ import { TabsNav } from "capsomer/react/tabs";
 import { getEnv, getViewer } from "~/lib/context";
 import { requireOwner, visibleProjects } from "~/lib/people.server";
 import { routineConfig } from "~/lib/social/routine.server";
-import {
-  createSocialAccount,
-  decidePost,
-  setSwitches,
-  socialOverview,
-} from "~/lib/social/queue.server";
+import { createSocialAccount, setSwitches, socialOverview } from "~/lib/social/queue.server";
+import { decidePost } from "~/lib/social/decide.server";
 import { xCostMills } from "~/lib/social/platforms.server";
 import { readForm } from "~/lib/form.server";
 

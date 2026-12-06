@@ -10,7 +10,8 @@ import { drizzle } from "drizzle-orm/d1";
 import { socialPosts } from "~/db/schema";
 
 import { credentialsFor, postOriginal, xCostMills } from "./platforms.server";
-import { updatePost, type Account, type Fetch, type TickResult } from "./queue.server";
+import { updatePost } from "./decide.server";
+import type { Account, Fetch, TickResult } from "./queue.server";
 
 export function dayStart(now: Date): string {
   return `${isoDay(now)}T00:00:00.000Z`;
@@ -31,7 +32,7 @@ const STALE_CLAIM_MS = 15 * 60_000;
  * worse than a missed one) and not left behind the claim for good: they are marked failed, for a person to check the
  * account and post by hand.
  */
-export async function sweepStaleClaims(env: Env, account: Account, now: Date) {
+async function sweepStaleClaims(env: Env, account: Account, now: Date) {
   const cutoff = new Date(now.getTime() - STALE_CLAIM_MS).toISOString();
   await drizzle(env.DB)
     .update(socialPosts)

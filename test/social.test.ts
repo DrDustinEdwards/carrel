@@ -20,7 +20,6 @@ import {
 import {
   BATCH_DELAY_MS,
   createSocialAccount,
-  decidePost,
   draftSocialPost,
   processSocial,
   recordPublication,
@@ -28,6 +27,8 @@ import {
   setSwitches,
   socialOverview,
 } from "~/lib/social/queue.server";
+
+import { decidePost } from "~/lib/social/decide.server";
 
 import { addPerson, addProject, resetDb, testEnv } from "./env";
 import { connectedEnv, fakeSite, viewerFor } from "./site";
