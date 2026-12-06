@@ -22,7 +22,7 @@ import { PageHead } from "capsomer/react/page-head";
 import { getEnv, getViewer } from "~/lib/context";
 import { readForm } from "~/lib/form.server";
 import { readDocLocks, setDocLock } from "~/lib/google/docs-review.server";
-import { readDocsEmail, saveDocsEmail, type DocsEmail } from "~/lib/google/docs-write.server";
+import { readDocsEmail, saveDocsEmail, type DocsEmail } from "~/lib/google/docs-email.server";
 import {
   listManuscripts,
   manuscriptsFolder,

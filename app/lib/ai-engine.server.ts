@@ -30,7 +30,7 @@ import { desc, eq, gte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { aiSettings, aiUsage } from "~/db/schema";
-import { readDocsEmail } from "~/lib/google/docs-write.server";
+import { readDocsEmail } from "~/lib/google/docs-email.server";
 import { saveAiDraft } from "~/lib/ai.server";
 import { placeChapters, parseTranscript } from "~/lib/transcript";
 import { readDoc, readDraft } from "~/lib/content.server";

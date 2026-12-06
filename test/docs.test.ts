@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { base64url } from "@dustinedwards/site-runtime/encoding";
 
 import { docActivity, setDocLock } from "~/lib/google/docs-review.server";
-import { saveDocsEmail } from "~/lib/google/docs-write.server";
+import { saveDocsEmail } from "~/lib/google/docs-email.server";
 import { refreshManuscripts } from "~/lib/google/drive.server";
 import { panelAnswer } from "~/lib/google/panel.server";
 import { driveNotice, keepWatching } from "~/lib/google/watch.server";
