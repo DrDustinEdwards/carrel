@@ -347,6 +347,25 @@ describe("reordering a book", () => {
     expect(paths).not.toContain(A1);
   });
 
+  it("a draft saved while Git is moving follows its file instead of being stranded on the old path", async () => {
+    await refresh();
+    const { viewer, project } = await as("owner@test.invalid", "edit");
+    // After the held-draft check and before the commit lands: the window the check cannot see.
+    gh.raceNextRefMove(async () => {
+      await testEnv.DB.prepare(
+        "INSERT INTO drafts (project_id, item_id, person_id, source, base_version, updated_at) VALUES (?, ?, ?, 'late words', 'v1', '2026-01-01')",
+      )
+        .bind(project.id, A1, viewer.id)
+        .run();
+    });
+    const result = await reorderBook(testEnv, gh.repo, project, viewer, swapped());
+    expect(result).toMatchObject({ ok: true });
+    const rows = await testEnv.DB.prepare("SELECT item_id, source FROM drafts").all();
+    expect(rows.results).toEqual([
+      { item_id: "chapters/01-arrival/02-the-gate.md", source: "late words" },
+    ]);
+  });
+
   it("PLANT: waits while a moving file has a working draft, and refuses a Reader", async () => {
     await refresh();
     const { viewer, project } = await as("owner@test.invalid", "edit");
