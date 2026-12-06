@@ -4,8 +4,12 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const [dir = "docs/research/mutation/chunks", out = "docs/research", vitestJson] =
   process.argv.slice(2);
-const KEPT =
-  /auth|access|session|oauth|token|key|secret|signing|csp|gate|plant|publish|role|owner|door|permission|origin|redirect|sanit|escape|xss|inject|traversal|refus|forbid|unauthor|403|401|mcp-roles|conformance/i;
+// A test is kept (never listed as a deletion candidate) when it is a planted-failure proof, named PLANT (the repo's
+// convention), or lives in a file that guards who may do what. The old pattern matched words such as "key" and "role"
+// anywhere in a name, which is nearly every test.
+const KEPT_FILES =
+  /^test\/(access|agent-keys|csp|door|door-registration|door-scope|mcp-ownership|mcp-ruling|people-flags|roles|health|backup)\.test\.ts$/;
+const kept = (t) => KEPT_FILES.test(t.file) || /\bPLANT\b/.test(t.name);
 
 const files = {};
 const tests = {}; // "file :: name" -> { kills:Set, unique:number, protected }
@@ -63,7 +67,7 @@ const score = (c) => (valid(c) ? (100 * (c.Killed + c.Timeout)) / valid(c) : 0);
 const covered = (c) => c.Killed + c.Timeout + c.Survived;
 
 const matrix = Object.values(tests).map((t) => {
-  const prot = KEPT.test(t.file) || KEPT.test(t.name);
+  const prot = kept(t);
   const kind = t.kills === 0 ? "zero-kill" : t.unique === 0 ? "covered-by-others" : "unique-kills";
   return { ...t, protected: prot, kind };
 });

@@ -369,7 +369,7 @@ const LLMS = llmsDocument({
 const head = defineHead({ origin: ORIGIN, siteName: "Carrel", image: CARD, locale: "en_US" });
 
 /**
- * @param {{ title: string, description: string, body: string, path?: string, index?: boolean }} p the page; only "/" marks Home current
+ * @param {{ title: string, description: string, body: string, path?: string, index?: boolean }} p the page; only an indexed "/" marks Home current, and an unindexed page (the 404) is addressed /404
  * @param {{ theme: string, site: string }} integrity each script's integrity (integrityHash): with crossorigin, what
  *   Integrity-Policy asks of a script, a classic one included.
  */
@@ -382,14 +382,14 @@ const documentHtml = (
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="text-scale" content="scale">
-${headHtml([...head({ path, title, fullTitle: true, description, noindex: !index }), ...(index && path === "/" ? [jsonLd(SCHEMA)] : [])])}
+${headHtml([...head({ path: index ? path : "/404", title, fullTitle: true, description, noindex: !index }), ...(index && path === "/" ? [jsonLd(SCHEMA)] : [])])}
 ${ICON_LINKS}
 <link rel="stylesheet" href="/site.css">
 <script src="/theme.js" integrity="${integrity.theme}" crossorigin="anonymous"></script>
 ${EDGE_TAGS}
 </head>
 <body>
-${header(path === "/" ? "Home" : undefined)}
+${header(index && path === "/" ? "Home" : undefined)}
 <div class="cap-page">
 ${body}
 </div>

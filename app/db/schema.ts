@@ -201,7 +201,7 @@ export const itemDrafts = sqliteTable("item_drafts", {
   body: text("body").notNull(),
   baseVersion: text("base_version"),
   note: text("note").notNull().default(""),
-  // A JSON array of the text of each source a text draft drew on; null on a draft saved without sources.
+  // A JSON array of the text of each source a text draft drew on ("[]" when it drew on none, which the AI draft page says); null on a row from before the column.
   sources: text("sources"),
   createdAt: text("created_at")
     .notNull()

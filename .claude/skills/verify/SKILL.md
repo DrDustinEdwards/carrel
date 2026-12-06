@@ -9,8 +9,8 @@ Do it before every commit that changes a screen, and before the pull request.
 
 ## 1. Boot the harness
 
-Carrel needs Node 26 (`engines`; there is no `.nvmrc`). If `node -v` is older, put
-the Node 26 the SessionStart hook installs on PATH first.
+Carrel needs Node 26 (`engines`; there is no `.nvmrc`). If `node -v` is older, install
+Node 26 and put it on PATH first (no hook installs it).
 Then, from the repo root:
 
 ```sh
