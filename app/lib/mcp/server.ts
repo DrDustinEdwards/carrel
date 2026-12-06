@@ -19,6 +19,7 @@ import {
 } from "@dustinedwards/site-runtime/mcp-server";
 
 import { fetchUntil } from "@dustinedwards/site-runtime/http";
+import { version } from "../../../package.json";
 import {
   fromJsonSchema,
   isLegacyRequest,
@@ -41,8 +42,8 @@ const PUBLIC = "https://carrel.dustinedwards.info";
 const SERVER_INFO = {
   name: "carrel",
   title: "Carrel",
-  // Carrel has no package version (the repo is private), so this one is kept by hand: raise it when a tool's name or schema changes.
-  version: "0.8.0",
+  // package.json's version: raise it there when a tool's name or schema changes.
+  version,
   websiteUrl: PUBLIC,
   icons: [{ src: `${PUBLIC}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] }],
 };
