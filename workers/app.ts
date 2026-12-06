@@ -1,7 +1,6 @@
 import { markdownCopies } from "@drdustinedwards/site-helpers/markdown-copy";
 import { withAdminIdle } from "@dustinedwards/site-runtime/access";
 import { exportAuditLog } from "@dustinedwards/site-runtime/audit-log";
-import { ADMIN_LIST_PATH, adminListResponse } from "@dustinedwards/site-runtime/access-drift";
 import { runJobs } from "@dustinedwards/site-runtime/cron";
 import { ensureTickerArmed, TICKER_NAME } from "@dustinedwards/site-runtime/cron-lock";
 import { tickerFor } from "@dustinedwards/site-runtime/cron-lock/durable-object";
@@ -44,7 +43,6 @@ import { aiDoor, isMcpHost } from "~/lib/mcp/door";
 import { emailDocsDigest } from "~/lib/google/docs-email.server";
 import { carrelOrigin } from "~/lib/mcp/server";
 import { refreshAllSites } from "~/lib/refresh.server";
-import { deskPeopleEmails } from "~/lib/people.server";
 import { processSocial } from "~/lib/social/queue.server";
 
 import { requireBookProject } from "~/lib/books.server";
@@ -135,15 +133,6 @@ async function doors(request: Request, env: Env, ctx: ExecutionContext): Promise
     return response;
   }
   const nonce = nonceFor(request);
-  // The Desk's people, hashed with a fresh salt, for the daily Access drift check (.github/workflows/access-drift.yml).
-  // Before the gate, because the caller is carrel-desk-login's service token and not a person: adminListResponse answers
-  // only a GET carrying that application's verified Access token from a service token, and 404 to everything else.
-  if (path === ADMIN_LIST_PATH) {
-    const list = await adminListResponse(request, env, {
-      admins: await deskPeopleEmails(env.DB, env),
-    });
-    return deskHeaders(list, request, env);
-  }
   // security.txt (RFC 9116) is public, so Access bypasses this one path (the carrel-desk-public application,
   // docs/coediting.md) and the Worker answers it before the gate.
   if (path === "/.well-known/security.txt")
