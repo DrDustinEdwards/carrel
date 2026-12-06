@@ -111,12 +111,39 @@ export async function mediaBytes(
   if (!detail || !CROPPABLE.includes(bareType(detail.contentType)) || detail.bytes > limit)
     return null;
   const src = absoluteUrl(source.site.origin, detail.url);
+  // The site's own files only: an absolute URL in its answer must not make Carrel fetch some other host.
+  if (new URL(src).origin !== new URL(source.site.origin).origin) return null;
   const response = await fetcher(src);
   if (!response.ok) return null;
   // The declared size is checked before the body is read, so a site that lies about it costs a header, not the file.
   if (Number(response.headers.get("content-length") ?? 0) > limit) return null;
-  const bytes = await response.arrayBuffer();
-  return bytes.byteLength > limit ? null : { bytes, type: bareType(detail.contentType) };
+  const bytes = await readCapped(response, limit);
+  return bytes === null ? null : { bytes, type: bareType(detail.contentType) };
+}
+
+/** A body read no further than `limit` bytes; null when it is longer, whatever its headers said. */
+async function readCapped(response: Response, limit: number): Promise<ArrayBuffer | null> {
+  if (!response.body) return null;
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return out.buffer;
 }
 
 /** As siteUnreachable, and a site with no media library (501) says so. */

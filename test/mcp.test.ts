@@ -5,7 +5,7 @@
 // hands over from the OAuth grant: the person and the client, credited by the client's name.
 
 import { memoryAdapter } from "@dustinedwards/site-api/testing";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { autosave, readDraft } from "~/lib/content.server";
 import { runHealth } from "~/lib/health.server";
@@ -22,6 +22,17 @@ import {
   readMessage,
 } from "./mcp-client";
 import { connectedEnv, fakeSite, viewerFor } from "./site";
+
+// One test makes the SEO check throw after a draft is stored; every other test gets the real check.
+const seo = vi.hoisted(() => ({ fail: false }));
+vi.mock("~/lib/seo.server", async (importOriginal) => {
+  const real = await importOriginal<typeof import("~/lib/seo.server")>();
+  return {
+    ...real,
+    seoOf: (...args: Parameters<typeof real.seoOf>) =>
+      seo.fail ? Promise.reject(new Error("the site did not answer")) : real.seoOf(...args),
+  };
+});
 
 const SLUG = "de-info";
 const CARREL = "https://carrel.test";
@@ -201,6 +212,30 @@ describe("reading, drafting, flagging", () => {
     expect(read.structuredContent).toMatchObject({
       aiDrafts: [{ client: "Claude", note: "Tightened the opening." }],
     });
+  });
+
+  it("keeps a saved draft saved, and says so, when its checks cannot run", async () => {
+    await seedPost();
+    const ai = await connect("owner@test.invalid");
+    seo.fail = true;
+    let saved: Awaited<ReturnType<typeof ai.call>>;
+    try {
+      saved = await ai.call("carrel_save_draft", {
+        project: SLUG,
+        sources: [],
+        item: "post-one",
+        source: "An AI rewrite.",
+      });
+    } finally {
+      seo.fail = false;
+    }
+    expect(saved.isError).toBeFalsy();
+    expect(saved.structuredContent).toMatchObject({
+      saved: true,
+      checksProblem: expect.stringContaining("do not save it again"),
+    });
+    const read = await ai.call("carrel_read_item", { project: SLUG, item: "post-one" });
+    expect(read.structuredContent).toMatchObject({ aiDrafts: [{ client: "Claude" }] });
   });
 
   it("says Google is not connected when Dustin has not signed in to Google", async () => {

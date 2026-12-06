@@ -16,7 +16,7 @@ import {
   type MentionsData as KitMentions,
   type MentionsQuery,
 } from "@dustinedwards/site-api/admin";
-import { SiteApiError, type SiteClient } from "@dustinedwards/site-api/client";
+import type { SiteClient } from "@dustinedwards/site-api/client";
 import type { MentionStatus } from "@dustinedwards/site-api";
 import { drizzle } from "drizzle-orm/d1";
 
@@ -24,7 +24,7 @@ import { mentionDecisions } from "~/db/schema";
 import type { Viewer } from "~/lib/people.server";
 import { answer, kitBase } from "~/lib/kit.server";
 import { requireSiteProject, type SiteProject } from "~/lib/projects.server";
-import { siteClient, SiteNotConnected } from "~/lib/sites.server";
+import { siteClient, SiteNotConnected, siteUnreachable } from "~/lib/sites.server";
 
 const ACTIONS: Record<string, (typeof mentionDecisions.$inferInsert)["action"]> = {
   "mention-approve": "approve",
@@ -79,12 +79,10 @@ export function mentionsSource(
   };
 }
 
-/** A site that is not connected or cannot be reached, said plainly instead of a crash. null for anything else. */
+/** A site that is not connected or cannot be reached, said plainly instead of a crash (a refusal in the site's own words). null for anything else. */
 export function unreachable(error: unknown): string | null {
   if (error instanceof SiteNotConnected) return error.detail;
-  if (error instanceof SiteApiError)
-    return "The site did not answer, so its mentions cannot be listed. Try again in a moment.";
-  return null;
+  return siteUnreachable(error);
 }
 
 /** One posted intent, as the kit runs it. The same for the list's forms with no script, the mentions endpoint's and the MCP tools'. */
