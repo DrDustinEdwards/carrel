@@ -12,7 +12,7 @@ import { DataTable } from "capsomer/react/table";
 import { Time } from "capsomer/react/time";
 
 import { getEnv, getViewer } from "~/lib/context";
-import { docActivity } from "~/lib/google/docs.server";
+import { docActivity } from "~/lib/google/docs-review.server";
 
 import type { Route } from "./+types/manuscripts-activity";
 

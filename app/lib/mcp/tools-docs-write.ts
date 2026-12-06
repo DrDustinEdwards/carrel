@@ -2,7 +2,12 @@
 
 import { AiRefusal } from "~/lib/ai.server";
 import { writeInDoc } from "~/lib/ai-write.server";
-import { docHistory, reviewInDoc, undoInDoc, type ReviewAction } from "~/lib/google/docs.server";
+import {
+  docHistory,
+  reviewInDoc,
+  undoInDoc,
+  type ReviewAction,
+} from "~/lib/google/docs-review.server";
 import { changeInFile, commentOnFile } from "~/lib/google/slides-sheets.server";
 
 import {

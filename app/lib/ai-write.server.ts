@@ -20,14 +20,10 @@ import {
   workingParts,
 } from "~/lib/ai-engine.server";
 import { AiRefusal, saveAiDraft, type AiSession } from "~/lib/ai.server";
-import {
-  changeInDoc,
-  commentInDoc,
-  indexed,
-  readGoogleDoc,
-  type EditAsked,
-  type Skipped,
-} from "~/lib/google/docs.server";
+import { changeInDoc, type Skipped } from "~/lib/google/docs-write.server";
+import { commentInDoc } from "~/lib/google/docs-review.server";
+import { indexed, readGoogleDoc } from "~/lib/google/docs.server";
+import { type EditAsked } from "~/lib/google/docs-edits.server";
 import { bookVoice, saveBookAiDraft, type BookProject } from "~/lib/books.server";
 import type { Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";

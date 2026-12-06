@@ -13,12 +13,10 @@ import {
   googleError,
   indexedFile,
   GOOGLE_SHEET,
-  labelOf,
-  postBatch,
   postsOf,
   READ_LIMIT,
-  recordEdit,
 } from "./docs.server";
+import { labelOf, postBatch, recordEdit } from "./docs-edits.server";
 import { saClient } from "./service-account.server";
 
 type Fetch = typeof fetch;

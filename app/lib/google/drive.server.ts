@@ -14,7 +14,8 @@ import { googleTokens, manuscripts } from "~/db/schema";
 import { AiRefusal } from "~/lib/ai.server";
 import { requireOwner, type Viewer } from "~/lib/people.server";
 
-import { exportGoogleDoc, GOOGLE_DOC, waitingIn } from "./docs.server";
+import { exportGoogleDoc, GOOGLE_DOC } from "./docs.server";
+import { waitingIn } from "./docs-review.server";
 import { userAccessToken } from "./oauth.server";
 import { GoogleNotConnected, saClient } from "./service-account.server";
 import { timedFetch } from "@dustinedwards/site-runtime/http";
