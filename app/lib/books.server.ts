@@ -4,25 +4,17 @@
 // routes, so every door (the UI and the MCP tools) is held to the same rule.
 
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, asc, desc, eq, inArray, like, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, like, notInArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
-import {
-  authorship,
-  bookFiles,
-  drafts,
-  findings,
-  itemDrafts,
-  novelsShared,
-  people,
-} from "~/db/schema";
+import { authorship, bookFiles, drafts, findings, itemDrafts, novelsShared } from "~/db/schema";
 import { draftOf } from "~/lib/content.server";
 import { AiRefusal, type AiSession } from "~/lib/ai.server";
 import { requireCan, type Viewer } from "~/lib/people.server";
 import { projectBySlug } from "~/lib/projects.server";
 import { can, type Action, type Role } from "~/lib/roles";
 import { checkNovelFile, fingerprints, type BookContext, type Finding } from "~/lib/novels/checks";
-import { parseFile, tableCell } from "~/lib/novels/frontmatter";
+import { parseFile } from "~/lib/novels/frontmatter";
 import {
   describe,
   isBookPath,
@@ -38,10 +30,10 @@ import {
   type NovelsRepo,
 } from "~/lib/novels/repo.server";
 import { voiceExcerpts } from "@dustinedwards/site-runtime/prose";
+import { retryOnce } from "~/lib/retry.server";
 import { takeUntyped } from "~/lib/writing.server";
 import { normalizeNewlines } from "@drdustinedwards/site-helpers/text";
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { isoDay } from "@drdustinedwards/site-helpers/xml";
 
 export type BookProject = { id: number; slug: string; name: string; book: string; role: Role };
 
@@ -502,27 +494,40 @@ export async function saveBookFile(
     (await takeUntyped(db, project.id, viewer.id, path)) + Math.max(0, input.untyped ?? 0);
   const wordsTyped =
     input.client || !known || input.shared ? null : Math.max(0, delta.added - untyped);
-  await d.insert(authorship).values({
-    id: changeId,
-    projectId: project.id,
-    path,
-    personId: viewer.id,
-    client: input.client ?? null,
-    wordsAdded: delta.added,
-    wordsRemoved: delta.removed,
-    versionBefore: input.expectedVersion,
-    versionAfter: written.sha,
-    commitSha: written.commit,
-    wordsTyped,
-  });
-  await indexFile(
-    db,
-    project.id,
-    path,
-    { source: input.source, sha: written.sha },
-    new Date().toISOString(),
+  // Git has the text. If D1 will not take its records (tried twice), the save still stands: the index and the checks catch up at
+  // the next refresh from Git, and the person is not told the save failed, which would send them back into a conflict.
+  const recorded = await retryOnce(
+    "book.save-index-failed",
+    { path, commit: written.commit },
+    async () => {
+      await d
+        .insert(authorship)
+        .values({
+          id: changeId,
+          projectId: project.id,
+          path,
+          personId: viewer.id,
+          client: input.client ?? null,
+          wordsAdded: delta.added,
+          wordsRemoved: delta.removed,
+          versionBefore: input.expectedVersion,
+          versionAfter: written.sha,
+          commitSha: written.commit,
+          wordsTyped,
+        })
+        .onConflictDoNothing();
+      await indexFile(
+        db,
+        project.id,
+        path,
+        { source: input.source, sha: written.sha },
+        new Date().toISOString(),
+      );
+      await d.delete(drafts).where(draftOf(project.id, path, viewer.id));
+    },
   );
-  await d.delete(drafts).where(draftOf(project.id, path, viewer.id));
+  if (!recorded)
+    return { ok: true, version: written.sha, commit: written.commit, changeId, findings: [] };
 
   // A bible entry can change what every scene's checks say; a scene can change its successor's timeline.
   const kind = fileKindOf(path);
@@ -636,80 +641,6 @@ export async function assembleBook(
     language: entry?.language || "en",
     chapters,
   };
-}
-
-export type AuthorshipRow = {
-  id: string;
-  path: string;
-  who: string;
-  client: string | null;
-  wordsAdded: number;
-  wordsRemoved: number;
-  commit: string;
-  at: string;
-};
-
-export async function authorshipRecord(
-  db: D1Database,
-  project: BookProject,
-): Promise<AuthorshipRow[]> {
-  requireCan(project, "read");
-  const rows = await drizzle(db)
-    .select({
-      id: authorship.id,
-      path: authorship.path,
-      name: people.name,
-      email: people.email,
-      client: authorship.client,
-      wordsAdded: authorship.wordsAdded,
-      wordsRemoved: authorship.wordsRemoved,
-      commit: authorship.commitSha,
-      at: authorship.createdAt,
-    })
-    .from(authorship)
-    .innerJoin(people, eq(people.id, authorship.personId))
-    .where(eq(authorship.projectId, project.id))
-    .orderBy(desc(authorship.createdAt))
-    .all();
-  return rows.map(({ name, email, ...r }) => ({ ...r, who: name || email }));
-}
-
-export function authorshipReport(
-  project: BookProject,
-  rows: AuthorshipRow[],
-  now = new Date(),
-): string {
-  const byWho = new Map<string, { changes: number; added: number; removed: number }>();
-  for (const r of rows) {
-    const who = tableCell(r.client ? `${r.client} (AI, on ${r.who}'s instruction)` : r.who);
-    const t = byWho.get(who) ?? { changes: 0, added: 0, removed: 0 };
-    t.changes++;
-    t.added += r.wordsAdded;
-    t.removed += r.wordsRemoved;
-    byWho.set(who, t);
-  }
-  const lines = [
-    `# Authorship record: ${project.name}`,
-    "",
-    `Every change Carrel committed to ${project.book}/ in the writing repository, as of ${isoDay(now)}. Words are counted as added and removed between versions, so a changed word counts once each way.`,
-    "",
-    "## By person",
-    "",
-    "| Who | Changes | Words added | Words removed |",
-    "| --- | ---: | ---: | ---: |",
-    ...[...byWho].map(([who, t]) => `| ${who} | ${t.changes} | ${t.added} | ${t.removed} |`),
-    "",
-    "## Every change",
-    "",
-    "| When (UTC) | Who | File | Added | Removed | Commit |",
-    "| --- | --- | --- | ---: | ---: | --- |",
-    ...rows.map(
-      (r) =>
-        `| ${r.at.slice(0, 16).replace("T", " ")} | ${tableCell(r.client ? `${r.client} (AI)` : r.who)} | ${tableCell(r.path)} | ${r.wordsAdded} | ${r.wordsRemoved} | ${r.commit.slice(0, 7)} |`,
-    ),
-    "",
-  ];
-  return lines.join("\n");
 }
 
 export async function draftPaths(

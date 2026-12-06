@@ -307,6 +307,45 @@ describe("reordering a book", () => {
     ]);
   });
 
+  const failingBatch = (times: number) => {
+    let left = times;
+    const DB = new Proxy(testEnv.DB, {
+      get(target, key) {
+        if (key === "batch")
+          return async (statements: D1PreparedStatement[]) => {
+            if (left-- > 0) throw new Error("D1 is down");
+            return target.batch(statements);
+          };
+        const value = Reflect.get(target, key) as unknown;
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    return { ...testEnv, DB } as Env;
+  };
+
+  it("says to refresh, not a 500, when Git moved and D1 would not update; one hiccup is retried", async () => {
+    await refresh();
+    const { viewer, project } = await as("owner@test.invalid", "edit");
+    const down = await reorderBook(failingBatch(2), gh.repo, project, viewer, swapped());
+    expect(down).toMatchObject({
+      ok: false,
+      reason: "index",
+      message: expect.stringContaining("Refresh the book"),
+    });
+    expect(gh.commits).toHaveLength(1);
+  });
+
+  it("retries the index update once when D1 fails the first time", async () => {
+    await refresh();
+    const { viewer, project } = await as("owner@test.invalid", "edit");
+    const result = await reorderBook(failingBatch(1), gh.repo, project, viewer, swapped());
+    expect(result).toMatchObject({ ok: true });
+    const paths = (
+      await testEnv.DB.prepare("SELECT path FROM book_files").all<{ path: string }>()
+    ).results.map((r) => r.path);
+    expect(paths).not.toContain(A1);
+  });
+
   it("PLANT: waits while a moving file has a working draft, and refuses a Reader", async () => {
     await refresh();
     const { viewer, project } = await as("owner@test.invalid", "edit");

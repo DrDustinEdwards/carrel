@@ -7,9 +7,7 @@ import { sentenceSpread } from "@dustinedwards/site-runtime/prose";
 
 import {
   assembleBook,
-  authorshipRecord,
   bookVoice,
-  authorshipReport,
   exportGate,
   listFiles,
   listFindings,
@@ -18,6 +16,7 @@ import {
   saveBookFile,
   wordDelta,
 } from "~/lib/books.server";
+import { authorshipRecord, authorshipReport } from "~/lib/book-authorship.server";
 import { createBook, deleteBook } from "~/lib/book-project.server";
 import { autosave, readDraft } from "~/lib/content.server";
 import { requireSiteProject } from "~/lib/projects.server";
@@ -204,12 +203,17 @@ describe("saving", () => {
     expect(gh.requests).toEqual([]);
   });
 
-  it("commits as the person with a change id and no AI trailer, records authorship, clears the draft", async () => {
+  const openGate = async () => {
     const gh = seedRepo();
     const { viewer, project } = await as("editor@test.invalid");
     await refreshBook(testEnv.DB, gh.repo, project);
     const path = "chapters/01-arrival/01-the-gate.md";
     const file = (await listFiles(testEnv.DB, project)).find((f) => f.path === path)!;
+    return { gh, viewer, project, path, file };
+  };
+
+  it("commits as the person with a change id and no AI trailer, records authorship, clears the draft", async () => {
+    const { gh, viewer, project, path, file } = await openGate();
     await autosave(testEnv.DB, project, viewer, path, { source: "draft", baseVersion: file.sha });
 
     const result = await saveBookFile(testEnv.DB, gh.repo, project, viewer, path, {
@@ -244,6 +248,38 @@ describe("saving", () => {
     const report = authorshipReport(project, record, new Date("2026-09-27T00:00:00Z"));
     expect(report).toContain("| editor | 1 | 2 | 0 |");
     expect(report).toContain(`| editor | ${path} | 2 | 0 | ${result.commit.slice(0, 7)} |`);
+  });
+
+  const failingAuthorship = (times: number) => {
+    let left = times;
+    return new Proxy(testEnv.DB, {
+      get(target, key) {
+        if (key === "prepare")
+          return (sql: string) => {
+            if (/insert into "authorship"/i.test(sql) && left-- > 0) throw new Error("D1 is down");
+            return target.prepare(sql);
+          };
+        const value = Reflect.get(target, key) as unknown;
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  };
+
+  it("retries D1's records once, and still answers a save Git took when D1 stays down", async () => {
+    const { gh, viewer, project, path, file } = await openGate();
+    const once = await saveBookFile(failingAuthorship(1), gh.repo, project, viewer, path, {
+      source: `${HEADER}One slow word.\n`,
+      expectedVersion: file.sha,
+    });
+    expect(once.ok).toBe(true);
+    expect(await authorshipRecord(testEnv.DB, project)).toHaveLength(1);
+    if (!once.ok) return;
+    const down = await saveBookFile(failingAuthorship(2), gh.repo, project, viewer, path, {
+      source: `${HEADER}Two slow words here.\n`,
+      expectedVersion: once.version,
+    });
+    expect(down).toMatchObject({ ok: true, findings: [] });
+    expect(gh.commits).toHaveLength(2);
   });
 
   it("keeps a pipe or a line break in a name from splitting the authorship table", () => {
