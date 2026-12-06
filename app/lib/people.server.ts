@@ -1,5 +1,5 @@
-import { and, asc, eq, isNull, not, like } from "drizzle-orm";
-import { adminEmails, isAdminEmail, isMainAdmin } from "@dustinedwards/site-runtime/access";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { isAdminEmail, isMainAdmin } from "@dustinedwards/site-runtime/access";
 import { drizzle } from "drizzle-orm/d1";
 
 import { people, projectMembers, projects } from "~/db/schema";
@@ -82,30 +82,6 @@ export async function findViewer(
     isOwner: admin,
     isReviewer: admin ? false : row.isReviewer,
   };
-}
-
-/**
- * Everyone the Desk lets in: the active people who are neither a reviewer nor an agent (an agent's row carries
- * `agent:<name>`, which Access can never present). The daily Access drift check reads it hashed until the check runs
- * with `roster-gated`, when Access admits everyone with a login and this list alone decides.
- */
-export async function deskPeopleEmails(db: D1Database, env: AdminEnv): Promise<string[]> {
-  const rows = await drizzle(db)
-    .select({ email: people.email })
-    .from(people)
-    .where(
-      and(
-        isNull(people.disabledAt),
-        eq(people.isReviewer, false),
-        not(like(people.email, `${agentEmail("")}%`)),
-      ),
-    )
-    .all();
-  // The admin roster is let in whether or not it has a row yet (findViewer adds it on first sign-in).
-  const all = new Map<string, string>();
-  for (const email of [...rows.map((row) => row.email), ...adminEmails(env)])
-    all.set(email.toLowerCase(), email);
-  return [...all.values()];
 }
 
 /**

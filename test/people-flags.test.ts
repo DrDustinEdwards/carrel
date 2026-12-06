@@ -10,12 +10,12 @@ import {
   setDisabled,
   setProjectRole,
 } from "~/lib/people-admin.server";
-import { deskPeopleEmails, findViewer } from "~/lib/people.server";
+import { findViewer } from "~/lib/people.server";
 import { requireSiteProject } from "~/lib/projects.server";
 import { action as peopleAction, loader as peopleLoader } from "~/routes/people";
 import { action as flagsAction, loader as flagsLoader } from "~/routes/project.flags";
 
-import { addPerson, testEnv, seedDesk } from "./env";
+import { testEnv, seedDesk } from "./env";
 import { viewerFor, routeContext, refusal } from "./site";
 
 const SLUG = "de-info";
@@ -138,17 +138,6 @@ describe("the people page", () => {
     expect(await findViewer(testEnv.DB, testEnv, "wife@test.invalid")).toMatchObject({
       email: "wife@test.invalid",
     });
-  });
-
-  it("gives the drift check everyone the Desk lets in: not a reviewer, an agent or a disabled person", async () => {
-    await addPerson("agent:sample");
-    await addPerson("gone@test.invalid", { disabled: true });
-    expect((await deskPeopleEmails(testEnv.DB, testEnv)).sort()).toEqual([
-      "editor@test.invalid",
-      "owner@test.invalid",
-      "reader@test.invalid",
-      "stranger@test.invalid",
-    ]);
   });
 
   it("refuses an email already in Carrel, and one that is not an email", async () => {
