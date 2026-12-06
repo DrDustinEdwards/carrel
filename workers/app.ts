@@ -41,7 +41,7 @@ import { runHealth } from "~/lib/health.server";
 import { runSignedInCrawl, type DeskAs } from "~/lib/signed-in-crawl.server";
 import { reportDraftsInbox } from "~/lib/inbox-report.server";
 import { aiDoor, isMcpHost } from "~/lib/mcp/door";
-import { emailDocsDigest } from "~/lib/google/docs-write.server";
+import { emailDocsDigest } from "~/lib/google/docs-email.server";
 import { carrelOrigin } from "~/lib/mcp/server";
 import { refreshAllSites } from "~/lib/refresh.server";
 import { deskPeopleEmails } from "~/lib/people.server";
