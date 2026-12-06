@@ -67,9 +67,9 @@
 			"head_sampling_rate": 1
 		}
 	},
-	// The first runs every 15 minutes (health, refresh, inbox, social). The second is the nightly D1 dump
-	// into BACKUPS (app/lib/backup.server.ts); it runs the dump alone. Its text is pinned by
-	// BACKUP_CRON in app/lib/backup-checks.ts and by test/backup.test.ts.
+	// Three triggers, each with its jobs in app/lib/cron-schedule.ts: every minute (scheduled posts and updates go out),
+	// every 15 minutes (health, refresh, inbox, social) and the nightly D1 dump into BACKUPS (app/lib/backup.server.ts).
+	// The dump's text is pinned by BACKUP_CRON in app/lib/backup-checks.ts and by test/backup.test.ts.
 	"triggers": {
 		"crons": ["* * * * *", "*/15 * * * *", "17 3 * * *"]
 	},

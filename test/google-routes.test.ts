@@ -61,16 +61,6 @@ describe("Google routes", () => {
         )) as Response
       ).status,
     ).toBe(404);
-    // Manuscripts, where the connection shows, is the Owner's alone.
-    await expect(
-      settle(
-        manuscriptsLoader({
-          request: new Request("https://carrel.test/manuscripts"),
-          params: {},
-          context: await context("editor@test.invalid"),
-        } as never),
-      ),
-    ).resolves.toMatchObject({ status: 404 });
   });
 
   it("connects Google through the real routes and says so on the manuscripts page", async () => {

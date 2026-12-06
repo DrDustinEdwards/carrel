@@ -186,7 +186,7 @@ export async function refusal(promise: Promise<unknown>): Promise<number> {
 }
 
 /**
- * The fake site with what site-api v0.10.0 adds, from its reference adapter: a file's focal point, caption and
+ * The fake site with what site-api's media extensions add, from its reference adapter: a file's focal point, caption and
  * replaced bytes. They can be left out, as a site that has not shipped them (without `media`, a file takes no writes
  * at all). Its replace says sizes may be
  * stale, as a site with an image cache (dustinedwards.info) does.
@@ -212,12 +212,12 @@ export async function publishPostOne(site: ReturnType<typeof fakeSite>) {
   await site.adapter.content.publish("post-one", { expectedVersion: saved.version, changeId: "p" });
 }
 
+let serviceKey: ReturnType<typeof serviceAccountKey> | undefined;
+
 /**
  * A fresh Desk with an Owner and an Editor, a fake Google serving `files` from the manuscripts folder, a mailbox, and
  * the index walked once. `seed` adds each file's content to the fake before the walk, which reads it.
  */
-let serviceKey: ReturnType<typeof serviceAccountKey> | undefined;
-
 export async function googleDesk(
   folder: string,
   files: FakeFile[],

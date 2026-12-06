@@ -93,8 +93,8 @@ describe("the test manuscript", () => {
       "02-letters.docx": documentXml(p(r("Second words here."))),
     });
     expect([...book.files.keys()].filter((k) => k.startsWith("chapters/"))).toEqual([
-      "chapters/01-01-arrival/01-first-words-here.md",
-      "chapters/02-02-letters/01-second-words-here.md",
+      "chapters/01-arrival/01-first-words-here.md",
+      "chapters/02-letters/01-second-words-here.md",
     ]);
   });
 });

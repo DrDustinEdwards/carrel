@@ -31,7 +31,7 @@ import {
 
 import { decidePost } from "~/lib/social/decide.server";
 
-import { addPerson, addProject, resetDb, testEnv } from "./env";
+import { addPerson, addProject, mailbox, resetDb, testEnv } from "./env";
 import { connectedEnv, fakeSite, viewerFor } from "./site";
 
 const ROUTINE_URL = "https://api.anthropic.com/v1/claude_code/routines/trig_01TestRoutine/fire";
@@ -94,16 +94,6 @@ let projectId: number;
 let env: Env;
 const NOW = new Date("2026-09-27T15:00:00Z");
 const later = (ms: number) => new Date(NOW.getTime() + ms);
-
-function mailbox() {
-  const sent: { subject: string; text: string }[] = [];
-  return {
-    sent,
-    EMAIL: {
-      send: async (m: { subject: string; text: string }) => (sent.push(m), { messageId: "m" }),
-    } as unknown as SendEmail,
-  };
-}
 
 async function owner() {
   return viewerFor("owner@test.invalid");

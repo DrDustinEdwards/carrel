@@ -52,9 +52,9 @@ export function post(
   ];
   return [
     "---",
-    `title: "${title}"`,
+    `title: ${JSON.stringify(title)}`,
     `slug: ${slug}`,
-    `description: "${description}"`,
+    `description: ${JSON.stringify(description)}`,
     `date: ${date}`,
     `tags: [${tags.join(", ")}]`,
     `draft: ${draft}`,

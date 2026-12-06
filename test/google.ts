@@ -1,38 +1,8 @@
-// A fake Google for the tests, answering the requests Carrel makes the way Google does (shapes
-// recorded from the Drive v3, OAuth 2.0 and Search Console APIs). No real Google call and no real
-// key: the service account key is generated here, and the token endpoint verifies its signed JWT
-// with the matching public key, so a wrong signature, issuer, audience or scope is caught.
+// A fake Google for the tests, answering the requests Carrel makes the way Google does (shapes recorded from the Drive v3,
+// OAuth 2.0 and Search Console APIs). No real Google call and no real key: the service account key is generated here and the
+// token endpoint verifies its signed JWT (signature, issuer, audience); its scope claim is kept in `assertions` for the tests.
 
-import { fromBase64url, fromBase64urlText } from "@dustinedwards/site-runtime/encoding";
-
-type JWK = JsonWebKey;
-
-/** The claims of an RS256 JWT signed by the key, from the issuer, for the audience; throws otherwise. */
-async function verifyRs256(
-  token: string,
-  jwk: JWK,
-  expect: { issuer: string; audience: string },
-): Promise<Record<string, unknown>> {
-  const [head, body, sig] = token.split(".");
-  if (!head || !body || !sig) throw new Error("not a JWT");
-  const key = await crypto.subtle.importKey(
-    "jwk",
-    jwk,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    false,
-    ["verify"],
-  );
-  const ok = await crypto.subtle.verify(
-    "RSASSA-PKCS1-v1_5",
-    key,
-    fromBase64url(sig),
-    new TextEncoder().encode(`${head}.${body}`),
-  );
-  const claims = JSON.parse(fromBase64urlText(body)) as Record<string, unknown>;
-  if (!ok || claims.iss !== expect.issuer || claims.aud !== expect.audience)
-    throw new Error("bad JWT");
-  return claims;
-}
+import { verifyRs256, type JWK } from "./rs256";
 
 export const CLIENT_EMAIL = "carrel-reader@carrel-test.iam.gserviceaccount.com";
 export const KEY_ID = "0123456789abcdef0123456789abcdef01234567";
@@ -360,7 +330,10 @@ export function fakeGoogle(opts: {
       return json(200, { id });
     }
     // Drive's change channel (watch.server.ts), on the service account's own change log.
-    if (url.origin === "https://www.googleapis.com" && url.pathname.startsWith("/drive/v3/c")) {
+    if (
+      url.origin === "https://www.googleapis.com" &&
+      (url.pathname.startsWith("/drive/v3/changes/") || url.pathname === "/drive/v3/channels/stop")
+    ) {
       if (auth !== `Bearer ${SA_TOKEN}`) return json(401, { error: { code: 401 } });
       if (url.pathname === "/drive/v3/changes/startPageToken")
         return json(200, { startPageToken: "42" });
@@ -436,10 +409,11 @@ export function fakeGoogle(opts: {
       if (auth !== `Bearer ${USER_TOKEN}`) return json(401, { error: { code: 401 } });
       if (url.searchParams.get("mimeType") !== "text/markdown")
         return json(400, { error: "mimeType" });
-      const doc = docs.get(decodeURIComponent(exported[1]!));
+      const docId = decodeURIComponent(exported[1]!);
+      const doc = docs.get(docId);
       if (!doc) return json(404, { error: { code: 404 } });
       // Dustin's coauthor edited the Doc; Google exports it as Markdown.
-      return new Response(state.docEdits.get(exported[1]!) ?? doc.content, {
+      return new Response(state.docEdits.get(docId) ?? doc.content, {
         headers: { "Content-Type": "text/markdown" },
       });
     }

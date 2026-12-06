@@ -384,9 +384,7 @@ describe("a person whose role changes while the file is open", () => {
     vi.setSystemTime(Date.now() + ROLE_RECHECK_MS + 1);
 
     reader.send({ t: "comment", body: "Still here?", anchor: null, quote: "" });
-    for (let i = 0; i < 100 && reader.closed.code === undefined; i++)
-      await new Promise((r) => setTimeout(r, 10));
-    expect(reader.closed.code).toBe(4403);
+    await vi.waitFor(() => expect(reader.closed.code).toBe(4403));
 
     edit(editor.doc, typeAtEnd(" Plainly."));
     await editor.flush();
@@ -448,24 +446,24 @@ describe("comments", () => {
     const editor = await join(projectId, itemId, as(ids.editor, "editor", "editor", "edit"));
     editor.send({ t: "comment", body: "Is this right?", anchor: null, quote: "Text" });
     await editor.flush();
-    await new Promise((r) => setTimeout(r, 50));
     const latest = () =>
       [...coauthor.said].reverse().find((m) => m.t === "comments") as
         | Extract<ServerMessage, { t: "comments" }>
         | undefined;
-    expect(latest()?.comments.map((c) => [c.name, c.body, c.quote])).toEqual([
-      ["editor", "Is this right?", "Text"],
-    ]);
+    // The room tells the others after its own flush: wait for the message, not for a fixed time.
+    await vi.waitFor(() =>
+      expect(latest()?.comments.map((c) => [c.name, c.body, c.quote])).toEqual([
+        ["editor", "Is this right?", "Text"],
+      ]),
+    );
 
     const thread = latest()!.comments[0]!.id;
     coauthor.send({ t: "comment-resolve", id: thread, resolved: true });
     await coauthor.flush();
-    await new Promise((r) => setTimeout(r, 50));
-    expect(coauthor.said.some((m) => m.t === "error")).toBe(true);
+    await vi.waitFor(() => expect(coauthor.said.some((m) => m.t === "error")).toBe(true));
     editor.send({ t: "comment-resolve", id: thread, resolved: true });
     await editor.flush();
-    await new Promise((r) => setTimeout(r, 50));
-    expect(latest()?.comments[0]?.resolvedAt).not.toBeNull();
+    await vi.waitFor(() => expect(latest()?.comments[0]?.resolvedAt).toBeTruthy());
     coauthor.close();
     editor.close();
   });

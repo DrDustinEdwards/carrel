@@ -92,8 +92,9 @@ describe("planning a reorder", () => {
   });
 
   it("numbers past 99 with three digits, which the layout reads in order", () => {
-    const many = Array.from({ length: 100 }, (_, i) =>
-      `chapters/01-long/${String(i + 1).padStart(2, "0")}-s${i}.md`.replace("/100-", "/100-"),
+    const many = Array.from(
+      { length: 100 },
+      (_, i) => `chapters/01-long/${String(i + 1).padStart(2, "0")}-s${i}.md`,
     );
     const plan = planRenames(many, withChapterOrder(many, "01-long", [...many].reverse()));
     expect(plan.ok && plan.renames[0]).toEqual({

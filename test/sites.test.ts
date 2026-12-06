@@ -1,5 +1,5 @@
-// Each site in the registry: listed, created by its migration, not connected until its key is set,
-// and connected through the same code paths as the first site once it is. germomics is the second.
+// What the site registry's checks hold: a site's key needs an https origin, the figure markup a site
+// gets cannot be broken out of by a URL, and the probe post goes to one site per run, in order.
 
 import { beforeEach, describe, expect, it } from "vitest";
 

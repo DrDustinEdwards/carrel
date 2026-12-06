@@ -120,7 +120,7 @@ describe("schema: the Owner cannot be granted twice", () => {
       )
         .bind(novel, id)
         .run(),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/CHECK constraint failed/i);
   });
 });
 

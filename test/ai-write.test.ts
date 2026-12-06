@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { saveAiSettings } from "~/lib/ai-engine.server";
-import { listAiDrafts } from "~/lib/ai.server";
+import { listAiDraftSources, listAiDrafts } from "~/lib/ai.server";
 import { writePost } from "~/lib/ai-write.server";
 import { requireSiteProject } from "~/lib/projects.server";
 
@@ -13,8 +13,10 @@ import { connectedEnv, fakeSite, publishPostOne, viewerFor } from "./site";
 
 const SLUG = "de-info";
 let site: ReturnType<typeof fakeSite>;
+const asked: string[] = [];
 
 beforeEach(async () => {
+  asked.length = 0;
   await resetDb();
   await addPerson("owner@test.invalid", { owner: true });
   await addProject(SLUG, "dustinedwards");
@@ -23,6 +25,7 @@ beforeEach(async () => {
   // The model, answered here; the site, by the fake site.
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
+    asked.push(request.url);
     if (request.url === "https://api.anthropic.com/v1/messages")
       return Promise.resolve(
         Response.json({
@@ -55,6 +58,10 @@ describe("continue my draft", () => {
     expect(made).toMatchObject({ ok: true, engine: "api" });
     const drafts = await listAiDrafts(testEnv.DB, project, viewer, "post-one");
     expect(drafts).toHaveLength(1);
+    // The draft is the post as it stands plus the new passage, not an empty or a partial text.
+    const [saved] = await listAiDraftSources(testEnv.DB, project, viewer, "post-one");
+    expect(saved!.source).toContain("Words.");
+    expect(saved!.source).toContain("More words.");
     expect((await site.adapter.content.get("post-one"))?.source).toContain("Words.");
     expect((await site.adapter.content.get("post-one"))?.source).not.toContain("More words.");
   });
@@ -66,5 +73,6 @@ describe("continue my draft", () => {
     const made = await writePost(env, project, viewer, "post-one", "continue");
     expect(made.ok).toBe(false);
     expect(await listAiDrafts(testEnv.DB, project, viewer, "post-one")).toHaveLength(0);
+    expect(asked.filter((u) => u.includes("api.anthropic.com"))).toEqual([]);
   });
 });

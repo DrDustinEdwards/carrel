@@ -308,11 +308,19 @@ describe("what a named agent key refuses", () => {
   });
 
   it("keeps the agent key to /mcp: another path on the door is never an agent's", async () => {
-    for (const path of ["/", "/p/de-info", "/authorize", "/token", "/health"]) {
+    // The status each path answers with no agent behind it: the key changes none of them.
+    const expected = {
+      "/": 404,
+      "/p/de-info": 404,
+      "/authorize": 503,
+      "/token": 405,
+      "/health": 200,
+    };
+    for (const [path, status] of Object.entries(expected)) {
       const response = await door(
         new Request(`https://${MCP_HOST}${path}`, { headers: { Authorization: `Bearer ${KEY}` } }),
       );
-      if (path !== "/health") expect(response.status, path).toBeGreaterThanOrEqual(400);
+      expect(response.status, path).toBe(status);
       expect(await response.text(), path).not.toContain("projects");
     }
   });

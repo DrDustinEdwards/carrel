@@ -100,7 +100,7 @@ describe("health", () => {
   });
 });
 
-// Stage 2: each site's key and its conformance to the site-api contract (design section 7, "Health":
+// Each site's key and its conformance to the site-api contract (design section 7, "Health":
 // a changed schema hash sends one email).
 describe("site health", () => {
   function through(site: ReturnType<typeof fakeSite>, drift = false) {
@@ -267,7 +267,7 @@ describe("site health", () => {
   });
 });
 
-// Stage 4: the GitHub App for the writing repository (design section 5, "Health": the GitHub App token).
+// The GitHub App for the writing repository (design section 5, "Health": the GitHub App token).
 describe("novels health", () => {
   beforeEach(() => clearTokenCache());
 

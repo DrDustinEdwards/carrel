@@ -250,7 +250,7 @@ export function fakeNovels(initial: Record<string, string> = {}) {
         files.set(path, { source, sha });
         const commit = record(body.message, body.author);
         commits.push({ path, message: body.message, author: body.author, sha: commit });
-        return json(files.size && file ? 200 : 201, {
+        return json(file ? 200 : 201, {
           content: { sha, path },
           commit: { sha: commit },
         });

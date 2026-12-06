@@ -33,7 +33,13 @@ export async function join(projectId: number, itemId: string, viewer: RoomViewer
   const closed: { code?: number } = {};
   ws.addEventListener("close", (event) => (closed.code = event.code));
   let synced!: () => void;
-  const ready = new Promise<void>((resolve) => (synced = resolve));
+  // A socket the room closes before it syncs (a refused viewer) ends the wait with its code, not a test that never finishes.
+  const ready = new Promise<void>((resolve, reject) => {
+    synced = resolve;
+    ws.addEventListener("close", (event) =>
+      reject(new Error(`The room closed the socket (${event.code}) before it synced.`)),
+    );
+  });
   // Binary frames come as Blobs here; reading them in turn keeps them in the order they came.
   let inbox = Promise.resolve();
   ws.addEventListener("message", (event) => {
@@ -70,8 +76,10 @@ export async function join(projectId: number, itemId: string, viewer: RoomViewer
   const flush = async () => {
     const want = ++flushes;
     ws.send(`__YPS:${JSON.stringify({ t: "flush", n: want })}`);
-    for (let i = 0; i < 100 && !said.some((m) => m.t === "flushed" && m.n === want); i++)
+    for (let i = 0; !said.some((m) => m.t === "flushed" && m.n === want); i++) {
+      if (i >= 100) throw new Error("The room did not acknowledge the flush in a second.");
       await new Promise((r) => setTimeout(r, 10));
+    }
   };
   const send = (message: object) => ws.send(`__YPS:${JSON.stringify(message)}`);
   return { doc, said, closed, flush, send, close: () => ws.close() };
