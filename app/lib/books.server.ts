@@ -22,7 +22,7 @@ import { requireCan, type Viewer } from "~/lib/people.server";
 import { projectBySlug } from "~/lib/projects.server";
 import { can, type Action, type Role } from "~/lib/roles";
 import { checkNovelFile, fingerprints, type BookContext, type Finding } from "~/lib/novels/checks";
-import { parseFile } from "~/lib/novels/frontmatter";
+import { parseFile, tableCell } from "~/lib/novels/frontmatter";
 import {
   describe,
   isBookPath,
@@ -681,7 +681,7 @@ export function authorshipReport(
 ): string {
   const byWho = new Map<string, { changes: number; added: number; removed: number }>();
   for (const r of rows) {
-    const who = r.client ? `${r.client} (AI, on ${r.who}'s instruction)` : r.who;
+    const who = tableCell(r.client ? `${r.client} (AI, on ${r.who}'s instruction)` : r.who);
     const t = byWho.get(who) ?? { changes: 0, added: 0, removed: 0 };
     t.changes++;
     t.added += r.wordsAdded;
@@ -705,7 +705,7 @@ export function authorshipReport(
     "| --- | --- | --- | ---: | ---: | --- |",
     ...rows.map(
       (r) =>
-        `| ${r.at.slice(0, 16).replace("T", " ")} | ${r.client ? `${r.client} (AI)` : r.who} | ${r.path} | ${r.wordsAdded} | ${r.wordsRemoved} | ${r.commit.slice(0, 7)} |`,
+        `| ${r.at.slice(0, 16).replace("T", " ")} | ${tableCell(r.client ? `${r.client} (AI)` : r.who)} | ${tableCell(r.path)} | ${r.wordsAdded} | ${r.wordsRemoved} | ${r.commit.slice(0, 7)} |`,
     ),
     "",
   ];

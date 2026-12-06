@@ -129,6 +129,27 @@ describe("ePub", () => {
     }),
   );
 
+  it("drops characters XML 1.0 forbids, which would make the XHTML invalid", () => {
+    const dirty: Assembled = {
+      ...BOOK,
+      title: "Ti\u0001tle",
+      chapters: [
+        {
+          slug: "01-a",
+          title: "A\u0000",
+          scenes: [{ path: "a", body: "Pa\u000Bste\u0008d, tab\there." }],
+        },
+      ],
+    };
+    const zip = unzipSync(buildEpub(dirty, { id: "x", modified: new Date() }));
+    const page = strFromU8(zip["OEBPS/chapter-001.xhtml"]!);
+    expect(page).toContain("Pasted, tab\there.");
+    expect(page).toContain("<h1>A</h1>");
+    for (const file of Object.values(zip))
+      // oxlint-disable-next-line no-control-regex -- the control characters are the point.
+      expect(strFromU8(file)).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
+  });
+
   it("puts an uncompressed mimetype first, as the container format requires", () => {
     const zip = buildEpub(BOOK, { id: "x", modified: new Date() });
     // Local file header: signature, then compression method at offset 8 (0 = stored), name at 30.

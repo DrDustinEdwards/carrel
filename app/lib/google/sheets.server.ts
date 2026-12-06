@@ -241,6 +241,17 @@ export async function writeInSheet(
     (sheet.sheets ?? []).map((s) => [s.properties.title.toLowerCase(), s.properties]),
   );
   const made: SheetProps[] = [];
+  // A new tab's id must be one the sheet does not hold, or addSheet fails and the first write errors out.
+  const taken = new Set((sheet.sheets ?? []).map((s) => s.properties.sheetId));
+  const freshId = (): number => {
+    for (;;) {
+      const id = 1_000_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000_000);
+      if (!taken.has(id)) {
+        taken.add(id);
+        return id;
+      }
+    }
+  };
   for (const w of writes) {
     const key = w.title.toLowerCase();
     const found = have.get(key);
@@ -250,7 +261,7 @@ export async function writeInSheet(
       );
     if (!found && !made.some((m) => m.title.toLowerCase() === key))
       made.push({
-        sheetId: 1_000_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000_000),
+        sheetId: freshId(),
         title: w.title,
       });
   }

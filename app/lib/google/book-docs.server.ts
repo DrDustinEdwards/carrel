@@ -39,6 +39,7 @@ import {
   type GoogleDoc,
   type Tab,
 } from "./docs.server";
+import { personIn } from "./person-names";
 
 type Fetch = typeof fetch;
 type Where = { id: number; role: Role };
@@ -69,12 +70,6 @@ type Built = {
 
 /** Where each piece of Google's text went: its Google positions, and the editor block and offset it starts at. */
 type Piece = { tab: string; start: number; end: number; block: number; offset: number };
-
-function personIn(names: Record<string, string>, fallback: number) {
-  const byName = new Map(Object.entries(names).map(([id, name]) => [name.toLowerCase(), id]));
-  return (name: string | undefined) =>
-    Number(byName.get((name ?? "").trim().toLowerCase()) ?? fallback);
-}
 
 function styleMarks(run: NonNullable<NonNullable<Content["paragraph"]>["elements"]>[number]) {
   const style = run.textRun?.textStyle ?? {};

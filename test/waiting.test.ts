@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAiDraft } from "~/lib/ai.server";
 import { autosave } from "~/lib/content.server";
 import { refreshIndex } from "~/lib/index.server";
-import { continueWriting } from "~/lib/desk.server";
+import { continueWriting } from "~/lib/desk-writing.server";
 import { requireSiteProject } from "~/lib/projects.server";
 import { titleOf } from "~/lib/waiting.server";
 import { loader as editorLoader } from "~/routes/editor";

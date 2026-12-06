@@ -29,6 +29,7 @@ export function lintPost(text: string, platform: Platform, excerpts: string[]): 
   // A post that opens on a handle is threaded as a reply by readers, and replies are never Carrel's.
   if (/^[.\s]*@\w/.test(t)) out.push("It opens with an @handle, which reads as a reply.");
   for (const f of slopScan(t, excerpts).findings) out.push(`"${f.excerpt}": ${f.say}`);
-  if (/!\s*$/.test(t) && /!.*!/.test(t)) out.push("More than one exclamation mark.");
+  // Counted over the whole post, newlines included, wherever the marks fall.
+  if ((t.match(/!/g) ?? []).length > 1) out.push("More than one exclamation mark.");
   return out;
 }

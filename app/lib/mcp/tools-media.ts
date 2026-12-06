@@ -62,7 +62,7 @@ export const MEDIA_TOOLS: Tool[] = [
         str(args, "project"),
         {
           url: str(args, "url", { max: 2000 }),
-          alt: str(args, "alt", { optional: true, max: 500 }) ?? "",
+          alt: str(args, "alt", { optional: true, max: 500 }),
           filename: str(args, "filename", { optional: true, max: MAX.path }),
         },
         ctx.deps.fetcher,
@@ -156,7 +156,7 @@ export const MEDIA_TOOLS: Tool[] = [
     outside: false,
     run: async (args, ctx) => {
       const decorative = args.decorative === true;
-      const alt = str(args, "alt", { optional: true, max: 500 }) ?? "";
+      const alt = str(args, "alt", { optional: true, max: 500 });
       if (!decorative && !alt.trim())
         throw new AiRefusal("Send the alt text, or decorative: true for a picture with none.");
       const done = await setMediaAlt(

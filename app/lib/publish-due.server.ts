@@ -90,7 +90,8 @@ export async function publishDue(
         run.refused++;
         continue;
       }
-      const viewer: Viewer = person;
+      // The roster decides who is an Owner (as findViewer does), and currentRole already read it.
+      const viewer: Viewer = { ...person, isOwner: role === "owner" };
       const site: SiteProject = { ...project, site: project.site, role };
       const current = await readDoc(env, site, row.itemId, fetcher);
       if (

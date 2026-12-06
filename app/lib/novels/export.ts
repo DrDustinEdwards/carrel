@@ -3,12 +3,17 @@
 // they use is small: paragraphs, headings, block quotes, scene breaks, *emphasis* and **strong**.
 // Anything else passes through as text rather than being guessed at.
 
-import { escapeHtml } from "@dustinedwards/site-runtime/html";
+import { escapeHtml as escapeMarkup } from "@dustinedwards/site-runtime/html";
 import { AlignmentType, Document, HeadingLevel, Packer, PageBreak, Paragraph, TextRun } from "docx";
 import { strToU8, zipSync, type Zippable } from "fflate";
 
 import type { Assembled } from "~/lib/books.server";
 import { normalizeNewlines } from "@drdustinedwards/site-helpers/text";
+
+/** Characters XML 1.0 forbids (controls but tab, newline and return; U+FFFE and U+FFFF). Pasted text can carry them, and one makes the XHTML invalid, which some readers refuse. */
+// oxlint-disable-next-line no-control-regex -- the control characters are the point.
+const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+const escapeHtml = (text: string): string => escapeMarkup(text.replace(NOT_XML, ""));
 
 export type Inline = { text: string; em: boolean; strong: boolean };
 export type Block =

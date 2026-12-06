@@ -1,7 +1,7 @@
 // The Google Docs tools that read: list, read, the Drive tools and export. Split from tools.ts; the rules in its header hold here too (no role logic).
 
 import { AiRefusal } from "~/lib/ai.server";
-import { listManuscripts, refreshManuscripts } from "~/lib/google/drive.server";
+import { listManuscripts, refreshManuscriptsFor } from "~/lib/google/drive.server";
 import {
   AI_FILES,
   EXPORT_FORMATS,
@@ -10,7 +10,6 @@ import {
   type ExportFormat,
 } from "~/lib/google/docs.server";
 import { fileKind, fileBody } from "~/lib/google/slides-sheets.server";
-import { requireOwner } from "~/lib/people.server";
 
 import { DRIVE_TOOLS } from "./drive-tools";
 import { ANY, DOC, LIST, MAX, READ, RULE, shape, str, TEXT, type Tool, YES } from "./kit";
@@ -36,9 +35,11 @@ export const DOC_READ_TOOLS: Tool[] = [
     outputSchema: shape({ docs: LIST }, { refreshed: ANY }),
     outside: true,
     run: async (args, ctx) => {
-      requireOwner(ctx.session.viewer);
+      // The functions below refuse anyone but the Owner; the tool holds no role logic.
       const refreshed =
-        args.refresh === true ? await refreshManuscripts(ctx.env, ctx.deps.fetcher) : undefined;
+        args.refresh === true
+          ? await refreshManuscriptsFor(ctx.env, ctx.session.viewer, ctx.deps.fetcher)
+          : undefined;
       const all = await listManuscripts(ctx.env.DB, ctx.session.viewer);
       return {
         docs: all

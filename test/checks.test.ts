@@ -165,6 +165,10 @@ describe("PLANT: timeline", () => {
     expect(storyDate("2024-04-12 19:05")).toBe("2024-04-12T19:05");
     expect(storyDate("April 12")).toBeNull();
     expect(storyDate("2024-13-01")).toBeNull();
+    expect(storyDate("2031-02-31")).toBeNull();
+    expect(storyDate("2023-02-29")).toBeNull();
+    expect(storyDate("2024-02-29")).toBe("2024-02-29T00:00");
+    expect(storyDate("2024-04-31")).toBeNull();
   });
 });
 
@@ -203,6 +207,14 @@ describe("PLANT: world rules", () => {
       line: 3,
       excerpt: "(unclosed",
     });
+  });
+
+  it("refuses a pattern that can backtrack without end or is too long, and never runs it", () => {
+    for (const pattern of ["(a+)+$", "(.*)*x", "a".repeat(201)]) {
+      const rule = { name: "Slow", forbidden: [pattern] };
+      expect(checkRuleFile("bible/rules/slow.md", "---\nname: Slow\n---\n", rule)).toHaveLength(1);
+      expect(checkWorldRules(path, scene(FULL, `${"a".repeat(40)}!\n`), [rule])).toEqual([]);
+    }
   });
 });
 

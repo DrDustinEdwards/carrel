@@ -246,6 +246,24 @@ describe("saving", () => {
     expect(report).toContain(`| editor | ${path} | 2 | 0 | ${result.commit.slice(0, 7)} |`);
   });
 
+  it("keeps a pipe or a line break in a name from splitting the authorship table", () => {
+    const project = { name: "Novel", book: "novel" } as Parameters<typeof authorshipReport>[0];
+    const row = {
+      path: "chapters/a|b.md",
+      who: "Ann | Bo\nCy",
+      client: null,
+      wordsAdded: 1,
+      wordsRemoved: 0,
+      commit: "abcdef0123",
+      at: "2026-09-27T01:02:03Z",
+    } as Parameters<typeof authorshipReport>[1][number];
+    const report = authorshipReport(project, [row], new Date("2026-09-27T00:00:00Z"));
+    expect(report).toContain("| Ann \\| Bo Cy | 1 | 1 | 0 |");
+    expect(report).toContain(
+      "| 2026-09-27 01:02 | Ann \\| Bo Cy | chapters/a\\|b.md | 1 | 0 | abcdef0 |",
+    );
+  });
+
   it("PLANT: a stale expected version is refused as a conflict, and the draft is kept", async () => {
     const gh = seedRepo();
     const { viewer, project } = await as("owner@test.invalid");

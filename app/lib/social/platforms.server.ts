@@ -41,6 +41,8 @@ export function assertOriginalPost(method: string, url: string, body: unknown): 
     );
   const b = body as Record<string, unknown> | undefined;
   const record = b?.record as Record<string, unknown> | undefined;
+  if (url === `${BSKY}/com.atproto.repo.createRecord` && !record)
+    throw new SocialRefused("A Bluesky createRecord with no record is refused.");
   if (record && (record.reply !== undefined || record.$type !== "app.bsky.feed.post"))
     throw new SocialRefused("A Bluesky record that is a reply, or not a post, is refused.");
   if (b?.collection !== undefined && b.collection !== "app.bsky.feed.post")
@@ -107,7 +109,6 @@ async function postToBluesky(
   fetcher: Fetch,
   now: number,
 ): Promise<string> {
-  const session = await blueskySession(creds, fetcher, now);
   // A link is made clickable with a facet over its byte range, as the app does.
   const facets = [...text.matchAll(/https?:\/\/[^\s]+/g)].map((m) => {
     const link = m[0].replace(/[.,;:!?)]+$/, "");
@@ -117,22 +118,31 @@ async function postToBluesky(
       features: [{ $type: "app.bsky.richtext.facet#link", uri: link }],
     };
   });
-  const res = await send(
-    fetcher,
-    "POST",
-    `${BSKY}/com.atproto.repo.createRecord`,
-    {
-      repo: session.did,
-      collection: "app.bsky.feed.post",
-      record: {
-        $type: "app.bsky.feed.post",
-        text,
-        createdAt: new Date(now).toISOString(),
-        ...(facets.length ? { facets } : {}),
+  const create = async () => {
+    const session = await blueskySession(creds, fetcher, now);
+    return send(
+      fetcher,
+      "POST",
+      `${BSKY}/com.atproto.repo.createRecord`,
+      {
+        repo: session.did,
+        collection: "app.bsky.feed.post",
+        record: {
+          $type: "app.bsky.feed.post",
+          text,
+          createdAt: new Date(now).toISOString(),
+          ...(facets.length ? { facets } : {}),
+        },
       },
-    },
-    { Authorization: `Bearer ${session.accessJwt}` },
-  );
+      { Authorization: `Bearer ${session.accessJwt}` },
+    );
+  };
+  let res = await create();
+  // A revoked or expired token is refused with 401: sign in afresh once rather than fail every post until the isolate recycles.
+  if (res.status === 401) {
+    bskySessions.delete(creds.handle);
+    res = await create();
+  }
   if (!res.ok) throw new Error(`Bluesky post ${res.status}`);
   return ((await res.json()) as { uri: string }).uri;
 }

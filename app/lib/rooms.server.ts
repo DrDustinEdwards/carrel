@@ -86,16 +86,19 @@ export async function openRoom(
         ? { markdown: input.current.source, version: input.current.version }
         : { markdown: input.starter ?? "", version: null };
     // A draft, or a new file's template, is unsaved work: the room's last saved text is what the site or Git holds.
-    await room.seed({
+    const seeded = await room.seed({
       ...start,
       dialect: input.dialect,
       ...(own || !input.current ? { saved: input.current?.source ?? "" } : {}),
     });
-    if (own)
+    // Someone else may have seeded first, and then this person's draft was not taken in: it stays, and is offered as the draft.
+    if (own && seeded)
       await drizzle(env.DB)
         .delete(drafts)
         .where(draftOf(project.id, itemId, viewer.id));
     status = await room.status();
+    if (own && !seeded && own.source !== status.markdown)
+      ownDraft = { source: own.source, updatedAt: own.updatedAt };
   } else if (draft && draft.source !== status.markdown) {
     ownDraft = { source: draft.source, updatedAt: draft.updatedAt };
   }

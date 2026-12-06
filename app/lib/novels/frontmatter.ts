@@ -87,3 +87,11 @@ export function list(data: Record<string, HeaderValue>, key: string): string[] {
 export function flag(data: Record<string, HeaderValue>, key: string): boolean {
   return data[key] === true;
 }
+
+/** Text as one Markdown table cell: a pipe or a line break in a name or path would split the row. */
+export function tableCell(text: string): string {
+  return text
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/\s*[\r\n]+\s*/g, " ");
+}

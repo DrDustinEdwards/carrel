@@ -6,6 +6,7 @@ import { SiteApiError } from "@dustinedwards/site-api/client";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { bringBack, needsYou, searchEverything, setLater, writingRows } from "~/lib/desk.server";
+import { continueWriting } from "~/lib/desk-writing.server";
 import { unreachable } from "~/lib/mentions.server";
 import { visibleProjects } from "~/lib/people.server";
 
@@ -113,6 +114,44 @@ describe("what Desk lists across projects", () => {
     await setLater(testEnv.DB, editor, two, tomorrow);
     await bringBack(testEnv.DB, editor, two.id);
     expect((await needsYou(testEnv.DB, editor, visible)).every((n) => !n.later)).toBe(true);
+  });
+});
+
+describe("Continue writing and the Writing counts on a large index", () => {
+  it("skips rooms of projects the person cannot open, and reads the title from the frontmatter alone", async () => {
+    const editor = await viewerFor("editor@test.invalid");
+    const insert = (project: number, item: string, source: string, at: string) =>
+      testEnv.DB.prepare(
+        "INSERT INTO rooms (project_id, item_id, source, saved_source, updated_at) VALUES (?, ?, ?, 'old', ?)",
+      )
+        .bind(project, item, source, at)
+        .run();
+    for (let i = 0; i < 25; i++)
+      await insert(theirs, `other-${i}`, "x", `2026-12-01T00:00:${String(i).padStart(2, "0")}Z`);
+    await insert(
+      mine,
+      "mine-1",
+      "---\ntitle: Real title\n---\ntitle: not this one\n",
+      "2026-11-01T00:00:00Z",
+    );
+    const visible = await visibleProjects(testEnv.DB, editor);
+    const found = await continueWriting(testEnv.DB, editor, visible);
+    expect(found.map((f) => f.title)).toEqual(["Real title"]);
+  });
+
+  it("counts every row, not only the first 2000", async () => {
+    await testEnv.DB.prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2100)
+       INSERT INTO site_items (project_id, item_id, kind, title, status, path, synced_at)
+       SELECT ?, 'bulk-' || i, 'post', 'Bulk ' || i, 'published', '/blog/bulk-' || i, '2026-11-01T00:00:00Z' FROM n`,
+    )
+      .bind(mine)
+      .run();
+    const owner = await viewerFor("owner@test.invalid");
+    const visible = await visibleProjects(testEnv.DB, owner);
+    const { counts, rows } = await writingRows(testEnv.DB, visible, { status: "published" }, 5);
+    expect(counts.published).toBeGreaterThan(2100);
+    expect(rows).toHaveLength(5);
   });
 });
 

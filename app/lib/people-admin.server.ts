@@ -12,7 +12,7 @@ import { drizzle } from "drizzle-orm/d1";
 
 import { people, projectMembers, projects } from "~/db/schema";
 import { agentEmail, isAgentName } from "~/lib/agent-keys.server";
-import { allProjects, type Viewer } from "~/lib/people.server";
+import { allProjects, requireOwner, type Viewer } from "~/lib/people.server";
 import { isMemberRole, type MemberRole } from "~/lib/roles";
 
 /** A refusal the Owner reads on the page: the rule said no, and nothing changed. */
@@ -21,11 +21,6 @@ export class PeopleRefusal extends Error {
     super(message);
     this.name = "PeopleRefusal";
   }
-}
-
-/** Anyone but the Owner is answered as if the page did not exist. */
-function requireOwner(viewer: Viewer) {
-  if (!viewer.isOwner || viewer.isReviewer) throw new Response("Not found", { status: 404 });
 }
 
 /** What a role or disable change reads: the database, and the admin roster (ADMIN_EMAIL, CO_OWNER_EMAILS) that decides who is an Owner. */

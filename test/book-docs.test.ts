@@ -10,6 +10,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { FRAGMENT, roomSchema, suggestionPlugins } from "capsomer/behavior/collab-editor";
 import { listComments } from "~/lib/comments.server";
 import { bringInDoc, sendToDoc } from "~/lib/google/book-docs.server";
+import { personIn } from "~/lib/google/person-names";
 import { editsBetween } from "~/lib/google/doc-edits";
 import { refreshManuscripts } from "~/lib/google/drive.server";
 import { clearSaTokenCache } from "~/lib/google/service-account.server";
@@ -187,5 +188,14 @@ describe("the edits a send lays in", () => {
     expect(editsBetween(doc, ["The rain came.", "The end."])).toEqual([
       { find: "It was cold.", replace: "" },
     ]);
+  });
+});
+
+describe("matching a Google display name to a person", () => {
+  it("never guesses between two people who share a name", () => {
+    const person = personIn({ "1": "Sam Lee", "2": "Ann Roe", "3": "sam lee" }, 9);
+    expect(person("Ann Roe")).toBe(2);
+    expect(person("Sam Lee")).toBe(9);
+    expect(person("Nobody")).toBe(9);
   });
 });
