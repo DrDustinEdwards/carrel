@@ -89,6 +89,16 @@ function peopleOf(f: DriveFile): string[] {
 export type ManuscriptRefresh = { files: number; removed: number; folders: number; more: boolean };
 
 /** Walks the shared folder and its subfolders, upserts every file, and drops what Drive no longer has. */
+/** The Owner's own walk of the folder (the MCP tool's), refused for anyone else here rather than by the caller. */
+export async function refreshManuscriptsFor(
+  env: Env,
+  viewer: Viewer,
+  fetcher?: Fetch,
+): Promise<ManuscriptRefresh> {
+  requireOwner(viewer);
+  return refreshManuscripts(env, fetcher);
+}
+
 export async function refreshManuscripts(
   env: Env,
   fetcher?: Fetch,

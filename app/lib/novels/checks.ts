@@ -44,12 +44,20 @@ export type BookContext = {
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?$/;
 
+/** The days in a month of a year (February's 29 in a leap year). */
+function daysIn(year: number, month: number): number {
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return month === 2 ? (leap ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
 /** A story date, normalized so two compare as strings; null when it is not one. */
 export function storyDate(value: string): string | null {
   const m = DATE.exec(value.trim());
   if (!m) return null;
   const [, y, mo, d, h, mi] = m;
-  if (Number(mo) < 1 || Number(mo) > 12 || Number(d) < 1 || Number(d) > 31) return null;
+  const month = Number(mo);
+  const day = Number(d);
+  if (month < 1 || month > 12 || day < 1 || day > daysIn(Number(y), month)) return null;
   return `${y}-${mo}-${d}T${h ?? "00"}:${mi ?? "00"}`;
 }
 
@@ -225,18 +233,34 @@ export function checkTimeline(
   return [];
 }
 
+const MAX_PATTERN = 200;
+/** The most prose a rule pattern is run over: a pattern the engine cannot finish quickly must not stall a save. */
+const MAX_SCANNED = 100_000;
+/** A group that repeats inside a repeated group, `(a+)+`, the shape whose backtracking grows without bound. */
+const NESTED_REPEAT = /\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)\s*[+*{]/;
+
+/** A rule's pattern as an expression, or why it is refused. Rule files can be written by an AI, so a pattern is never trusted to be cheap. */
+function compilePattern(pattern: string): RegExp | string {
+  if (pattern.length > MAX_PATTERN) return `is longer than ${MAX_PATTERN} characters`;
+  if (NESTED_REPEAT.test(pattern))
+    return "repeats a group inside a repeated group, which can run without end";
+  try {
+    return new RegExp(pattern, "giu");
+  } catch (error) {
+    return `is not a valid expression: ${errorMessage(error)}`;
+  }
+}
+
 /** World rules: each rule's forbidden patterns, matched against the scene's prose. */
 export function checkWorldRules(path: string, source: string, rules: RuleEntry[]): Finding[] {
-  const { body, bodyLine } = parseFile(source);
+  const parsed = parseFile(source);
+  const { bodyLine } = parsed;
+  const body = parsed.body.slice(0, MAX_SCANNED);
   const out: Finding[] = [];
   for (const rule of rules) {
     for (const pattern of rule.forbidden) {
-      let re: RegExp;
-      try {
-        re = new RegExp(pattern, "giu");
-      } catch {
-        continue; // Reported on the rule's own file by checkRuleFile.
-      }
+      const re = compilePattern(pattern);
+      if (typeof re === "string") continue; // Reported on the rule's own file by checkRuleFile.
       for (const m of matchesIn(body, bodyLine, re)) {
         if (m.text === "") continue;
         out.push({
@@ -256,17 +280,15 @@ export function checkWorldRules(path: string, source: string, rules: RuleEntry[]
 export function checkRuleFile(path: string, source: string, rule: RuleEntry): Finding[] {
   const out: Finding[] = [];
   for (const pattern of rule.forbidden) {
-    try {
-      new RegExp(pattern, "giu");
-    } catch (error) {
+    const compiled = compilePattern(pattern);
+    if (typeof compiled === "string")
       out.push({
         path,
         check: "world-rules",
-        message: `The pattern ${pattern} is not a valid expression, so it matches nothing: ${errorMessage(error)}`,
+        message: `The pattern ${pattern.slice(0, 80)} ${compiled}, so it matches nothing.`,
         line: headerLine(source, "forbidden"),
-        excerpt: pattern,
+        excerpt: pattern.slice(0, 200),
       });
-    }
   }
   return out;
 }

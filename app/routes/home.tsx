@@ -21,14 +21,13 @@ import { Time } from "capsomer/react/time";
 import { getEnv, getViewer, getZone } from "~/lib/context";
 import {
   bringBack,
-  continueWriting,
   mentionNeeds,
   needsYou,
   setLater,
-  typedToday,
   type Need,
   type NeedGroup,
 } from "~/lib/desk.server";
+import { continueWriting, typedToday } from "~/lib/desk-writing.server";
 import { readForm } from "~/lib/form.server";
 import { useBrowserZone } from "capsomer/react/hooks";
 import { logEvent } from "@dustinedwards/site-runtime/log";

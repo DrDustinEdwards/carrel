@@ -8,7 +8,6 @@ import { and, count, desc, eq, gt, inArray, isNotNull, lte, min, sql } from "dri
 import { drizzle } from "drizzle-orm/d1";
 
 import {
-  authorship,
   findings,
   itemDrafts,
   manuscripts,
@@ -33,7 +32,7 @@ const postHref = (slug: string, itemId: string) =>
   `/p/${encodeURIComponent(slug)}/e/${encodeURIComponent(itemId)}`;
 
 /** The projects' ids and slugs by id, for turning a row's project id into a name and a link. */
-function byId(list: VisibleProject[]) {
+export function byId(list: VisibleProject[]) {
   return new Map(list.map((p) => [p.id, p]));
 }
 
@@ -304,80 +303,6 @@ export async function bringBack(db: D1Database, viewer: Viewer, needId: string):
     .where(and(eq(needLater.personId, viewer.id), eq(needLater.needId, needId)));
 }
 
-export type Continue = { projectName: string; title: string; href: string; at: string };
-
-/** The last posts with text nobody has saved: this person's own drafts and shared rooms, newest first. */
-export async function continueWriting(
-  db: D1Database,
-  viewer: Viewer,
-  visible: VisibleProject[],
-  limit = 3,
-): Promise<Continue[]> {
-  const known = byId(visible);
-  const rows = (
-    await db
-      .prepare(
-        `SELECT project_id AS projectId, item_id AS itemId, source, updated_at AS at FROM drafts WHERE person_id = ?1
-         UNION ALL SELECT project_id, item_id, source, updated_at FROM rooms WHERE source != saved_source
-         ORDER BY at DESC LIMIT ?2`,
-      )
-      .bind(viewer.id, limit * 6)
-      .all<{ projectId: number; itemId: string; source: string; at: string }>()
-  ).results;
-  const seen = new Set<string>();
-  const out: Continue[] = [];
-  for (const r of rows) {
-    const p = known.get(r.projectId);
-    if (!p || p.kind !== "site" || seen.has(`${r.projectId}/${r.itemId}`)) continue;
-    seen.add(`${r.projectId}/${r.itemId}`);
-    const title = /^title:\s*(.+)$/m.exec(r.source)?.[1]?.replace(/^["']|["']$/g, "") ?? r.itemId;
-    out.push({ projectName: p.name, title, href: postHref(p.slug, r.itemId), at: r.at });
-    if (out.length === limit) break;
-  }
-  return out;
-}
-
-/** Words typed in the last 24 hours in each project, this person's own typing only (as the progress chart counts). */
-export async function typedToday(
-  db: D1Database,
-  viewer: Viewer,
-  visible: VisibleProject[],
-  now = new Date(),
-): Promise<{ name: string; words: number; href: string }[]> {
-  const known = byId(visible);
-  const since = new Date(now.getTime() - 24 * 3_600_000).toISOString();
-  const rows = await drizzle(db)
-    .select({
-      projectId: authorship.projectId,
-      typed: sql<number>`coalesce(sum(${authorship.wordsTyped}), 0)`,
-    })
-    .from(authorship)
-    .where(
-      and(
-        eq(authorship.personId, viewer.id),
-        sql`${authorship.client} is null`,
-        isNotNull(authorship.wordsTyped),
-        sql`${authorship.createdAt} >= ${since}`,
-      ),
-    )
-    .groupBy(authorship.projectId)
-    .all();
-  return rows
-    .flatMap((r) => {
-      const p = known.get(r.projectId);
-      return p && r.typed > 0
-        ? [
-            {
-              name: p.name,
-              words: r.typed,
-              href: p.kind === "book" ? `/b/${p.slug}` : `/p/${p.slug}`,
-            },
-          ]
-        : [];
-    })
-    .sort((a, b) => b.words - a.words);
-}
-
 export type WritingRow = {
   projectId: number;
   site: string;
@@ -421,34 +346,45 @@ export async function writingRows(
         sql`(lower(${siteItems.title}) like ${`%${w.replace(/[\\%_]/g, "\\$&")}%`} escape '\\' or lower(${siteItems.itemId}) like ${`%${w.replace(/[\\%_]/g, "\\$&")}%`} escape '\\')`,
     ),
   ];
-  const all = await d
-    .select({
-      projectId: siteItems.projectId,
-      itemId: siteItems.itemId,
-      kind: siteItems.kind,
-      title: siteItems.title,
-      status: siteItems.status,
-      at: sql<
-        string | null
-      >`coalesce(${siteItems.updatedAt}, ${siteItems.publishedAt}, ${siteItems.syncedAt})`,
-    })
-    .from(siteItems)
-    .where(and(...filters))
-    .orderBy(
-      desc(sql`coalesce(${siteItems.updatedAt}, ${siteItems.publishedAt}, ${siteItems.syncedAt})`),
-    )
-    .limit(2000)
-    .all();
-  const known = byId(scoped);
+  const at = sql<
+    string | null
+  >`coalesce(${siteItems.updatedAt}, ${siteItems.publishedAt}, ${siteItems.syncedAt})`;
+  const status = query.status && query.status !== "all" ? query.status : null;
+  // The counts are exact (grouped in SQL, not counted from a capped read) and the rows are cut after the status filter.
+  const [grouped, found] = await Promise.all([
+    d
+      .select({ status: siteItems.status, n: sql<number>`count(*)` })
+      .from(siteItems)
+      .where(and(...filters))
+      .groupBy(siteItems.status)
+      .all(),
+    d
+      .select({
+        projectId: siteItems.projectId,
+        itemId: siteItems.itemId,
+        kind: siteItems.kind,
+        title: siteItems.title,
+        status: siteItems.status,
+        at,
+      })
+      .from(siteItems)
+      .where(
+        and(...filters, ...(status ? [eq(siteItems.status, status as WritingRow["status"])] : [])),
+      )
+      .orderBy(desc(at))
+      .limit(limit)
+      .all(),
+  ]);
   const counts = { ...empty };
+  for (const g of grouped) {
+    counts[g.status] += g.n;
+    counts.all += g.n;
+  }
+  const known = byId(scoped);
   const rows: WritingRow[] = [];
-  for (const r of all) {
+  for (const r of found) {
     const p = known.get(r.projectId);
     if (!p) continue;
-    counts.all += 1;
-    counts[r.status] += 1;
-    if (query.status && query.status !== "all" && r.status !== query.status) continue;
-    if (rows.length >= limit) continue;
     rows.push({
       projectId: p.id,
       site: p.name,

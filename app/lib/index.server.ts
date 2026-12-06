@@ -4,7 +4,7 @@
 import type { ContentDoc, ContentSummary } from "@dustinedwards/site-api";
 import type { PostQuery } from "@dustinedwards/site-api/admin";
 import { SiteApiError } from "@dustinedwards/site-api/client";
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { siteItems } from "~/db/schema";
@@ -326,6 +326,46 @@ export async function searchItemsPage(
     .offset(page.offset)
     .all();
   return { items: rows.slice(0, page.limit), hasMore: rows.length > page.limit };
+}
+
+/**
+ * One item's kind and address for the checks, with no scan of the project's items: its own row, and for a draft with no
+ * path of its own, the published siblings of its kind that show the address pattern (see sitePaths). null when the
+ * index does not hold it as writing.
+ */
+export async function itemPlace(
+  db: D1Database,
+  projectId: number,
+  itemId: string,
+): Promise<{ kind: string; path: string | null } | null> {
+  const d = drizzle(db);
+  const own = await d
+    .select({ kind: siteItems.kind, path: siteItems.path })
+    .from(siteItems)
+    .where(
+      and(
+        eq(siteItems.projectId, projectId),
+        eq(siteItems.itemId, itemId),
+        writingKinds(projectId),
+      ),
+    )
+    .get();
+  if (!own) return null;
+  if (own.path) return own;
+  const siblings = await d
+    .select({ itemId: siteItems.itemId, kind: siteItems.kind, path: siteItems.path })
+    .from(siteItems)
+    .where(
+      and(
+        eq(siteItems.projectId, projectId),
+        eq(siteItems.kind, own.kind),
+        isNotNull(siteItems.path),
+      ),
+    )
+    .orderBy(desc(siteItems.updatedAt))
+    .limit(50)
+    .all();
+  return { kind: own.kind, path: sitePaths([{ itemId, ...own }, ...siblings]).get(itemId) ?? null };
 }
 
 export async function kindsIn(db: D1Database, projectId: number): Promise<string[]> {

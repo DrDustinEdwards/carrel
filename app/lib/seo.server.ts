@@ -1,7 +1,7 @@
 // The search and sharing checks (seo-checks.ts) for a page or a tool that has a project and an item but not
 // the editor's loader data: the site's origin from its connection, and the item's kind and address from the index.
 
-import { searchItems, sitePaths } from "~/lib/index.server";
+import { itemPlace } from "~/lib/index.server";
 import type { SiteProject } from "~/lib/projects.server";
 import { splitSource } from "@drdustinedwards/site-helpers/frontmatter";
 import {
@@ -52,13 +52,12 @@ export async function seoOf(
   fetcher?: typeof fetch,
 ): Promise<SeoCheck | null> {
   const connection = siteConnection(env, project.site);
-  const indexed =
+  const place =
     item.id && (item.kind === undefined || !item.path)
-      ? await searchItems(env.DB, project.id, {})
-      : [];
-  const kind =
-    item.kind !== undefined ? item.kind : (indexed.find((i) => i.itemId === item.id)?.kind ?? null);
-  const path = item.path || (item.id ? (sitePaths(indexed).get(item.id) ?? null) : null);
+      ? await itemPlace(env.DB, project.id, item.id)
+      : null;
+  const kind = item.kind !== undefined ? item.kind : (place?.kind ?? null);
+  const path = item.path || place?.path || null;
   const searchFields = await listedFields(env, project, source, "searchFields", fetcher);
   return seoCheck(project.site, source, {
     kind,

@@ -15,6 +15,7 @@ import {
   clearBlueskySessions,
   oauthSignature,
   percentEncode,
+  postOriginal,
   SocialRefused,
 } from "~/lib/social/platforms.server";
 import {
@@ -216,6 +217,35 @@ describe("PLANT: a reply attempt is refused, before anything is sent", () => {
         undefined,
       ),
     ).toThrow(SocialRefused);
+  });
+
+  it("refuses a Bluesky createRecord that carries no record", () => {
+    expect(() =>
+      assertOriginalPost("POST", "https://bsky.social/xrpc/com.atproto.repo.createRecord", {
+        repo: "d",
+        collection: "app.bsky.feed.post",
+      }),
+    ).toThrow(SocialRefused);
+  });
+
+  it("signs in again once when a cached Bluesky token is refused with 401", async () => {
+    clearBlueskySessions();
+    const creds = { platform: "bluesky" as const, handle: "t.bsky.social", appPassword: "pw" };
+    const calls: string[] = [];
+    let records = 0;
+    const fetcher = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url.split(".").pop()!);
+      if (url.endsWith("createSession"))
+        return Response.json({ accessJwt: "jwt", did: "did:plc:t" });
+      return ++records === 1
+        ? new Response("expired", { status: 401 })
+        : Response.json({ uri: "at://did:plc:t/app.bsky.feed.post/1" });
+    }) as typeof fetch;
+    expect(await postOriginal(creds, "hello", fetcher, Date.now())).toBe(
+      "at://did:plc:t/app.bsky.feed.post/1",
+    );
+    expect(calls).toEqual(["createSession", "createRecord", "createSession", "createRecord"]);
   });
 
   it("refuses an X post that replies or quotes, and any other X endpoint", () => {
@@ -643,6 +673,13 @@ describe("switches and caps", () => {
 });
 
 describe("the lint", () => {
+  it("flags more than one exclamation mark wherever they fall, across lines too", () => {
+    const flagged = "More than one exclamation mark.";
+    expect(lintPost("Great! Wow! Read it today", "bluesky", [])).toContain(flagged);
+    expect(lintPost("Great! Read it today!\n\nAnd the next one", "bluesky", [])).toContain(flagged);
+    expect(lintPost("Read it today!", "bluesky", [])).not.toContain(flagged);
+  });
+
   it("flags length by each platform's count, a reply in disguise, and what the scan names", () => {
     expect(lintPost("x".repeat(281), "x", [])).toEqual(["281 characters, over X's 280."]);
     expect(lintPost(`${"x".repeat(250)} https://example.com/${"a".repeat(80)}`, "x", [])).toEqual(
