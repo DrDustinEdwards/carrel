@@ -1,7 +1,7 @@
 // The dev config for `npm run check:conformance`. NEVER DEPLOYED: it has no routes, no account, and a
 // local-only D1 and KV. It exists so the gate runs the real protocol layer and the real AI door under
 // `wrangler dev` without depending on the gitignored wrangler.jsonc. The entry is passed positionally
-// by the script: conformance-entry.ts (the protocol) or conformance-auth-entry.ts (the door).
+// by the script: entry.ts (the protocol) or auth-entry.ts (the door).
 {
 	"$schema": "../../node_modules/wrangler/config-schema.json",
 	"name": "carrel-conformance",

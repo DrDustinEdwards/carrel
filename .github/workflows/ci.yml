@@ -158,7 +158,9 @@ jobs:
       # The version in package.json's engines field.
       node-version-file: package.json
       # The ids and the alert address are repository variables, not secrets: devkit's workflow takes only
-      # the two Cloudflare secrets, and scripts/deploy.mjs checks each value before it uses it.
+      # the two Cloudflare secrets, and scripts/deploy.mjs checks each value before it uses it. They are written into the
+      # command text because the workflow has no `env` input to pass them through; only a repository admin sets them,
+      # and each is single-quoted here and shape-checked there (an id must be a UUID).
       pre-deploy: >-
         CARREL_D1_DATABASE_ID='${{ vars.CARREL_D1_DATABASE_ID }}'
         CARREL_KV_OAUTH_ID='${{ vars.CARREL_KV_OAUTH_ID }}'
