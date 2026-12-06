@@ -29,6 +29,8 @@ const MCP_TESTS = [
   "test/mcp.test.ts",
   "test/mcp-followups.test.ts",
   "test/door.test.ts",
+  "test/door-registration.test.ts",
+  "test/door-scope.test.ts",
   "test/agent-keys.test.ts",
   "test/mcp-ruling.test.ts",
   "test/mcp-ownership.test.ts",
