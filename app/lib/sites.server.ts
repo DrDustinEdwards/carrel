@@ -71,9 +71,7 @@ const SITES: Record<SiteId, SiteEntry> = {
     // rendered by Prelum. The id is the slug, and an item the site has not seen is created a draft.
     newSource: () => ["---", 'title: ""', 'excerpt: ""', "tags: []", "---", ""].join("\n"),
     searchConsoleProperty: (env) =>
-      (
-        env as { SEARCH_CONSOLE_PROPERTY_GERMOMICS?: string }
-      ).SEARCH_CONSOLE_PROPERTY_GERMOMICS?.trim() || "https://germomics.com/",
+      env.SEARCH_CONSOLE_PROPERTY_GERMOMICS?.trim() || "https://germomics.com/",
   },
   foxhound: {
     name: "Foxhound",
@@ -96,9 +94,7 @@ const SITES: Record<SiteId, SiteEntry> = {
         "",
       ].join("\n"),
     searchConsoleProperty: (env) =>
-      (
-        env as { SEARCH_CONSOLE_PROPERTY_FOXHOUND?: string }
-      ).SEARCH_CONSOLE_PROPERTY_FOXHOUND?.trim() || "sc-domain:foxhoundapp.com",
+      env.SEARCH_CONSOLE_PROPERTY_FOXHOUND?.trim() || "sc-domain:foxhoundapp.com",
   },
   foxing: {
     name: "Foxing",
@@ -124,8 +120,7 @@ const SITES: Record<SiteId, SiteEntry> = {
         "",
       ].join("\n"),
     searchConsoleProperty: (env) =>
-      (env as { SEARCH_CONSOLE_PROPERTY_FOXING?: string }).SEARCH_CONSOLE_PROPERTY_FOXING?.trim() ||
-      "sc-domain:foxing.app",
+      env.SEARCH_CONSOLE_PROPERTY_FOXING?.trim() || "sc-domain:foxing.app",
   },
   txasm: {
     name: "Texas Branch ASM",

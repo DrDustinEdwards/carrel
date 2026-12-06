@@ -1,5 +1,5 @@
 {
-  "note": "sha256 of each migration. devkit-migrations compares against this. Adding a migration means adding its hash in the same commit.",
+  "note": "sha256 of each migration. devkit-migrations compares against this. Adding a migration means adding its hash in the same commit. Two migrations share the number 0012 (mcp_calls and writing_progress); wrangler tracks by file name and the order here is the order they run in, so neither is renamed. The next migration takes the highest number in this list plus one.",
   "expand_only_after": "0028_not_found.sql",
   "sha256": {
     "0001_init.sql": "9cd83ce4ff3289cfa97b4d49b6a7462822e48f872f8cd35798a03c8edf227692",

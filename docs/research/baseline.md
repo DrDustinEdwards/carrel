@@ -53,8 +53,10 @@ Stryker's rewriting breaks, so `vitest.stryker.config.ts` leaves it out. It is n
 
 ### Per-test kill matrix
 
+The `protected` flags below were set by an older, looser pattern (any test whose name held a word such as "key" or "role"). `report.mjs` now protects only tests named PLANT and the files that guard who may do what, so a fresh run will mark fewer tests protected.
+
 453 tests, keyed by file and test name; the full matrix (kills, unique kills, covered count, kind, protected
-flag per test) is `docs/research/kill-matrix.json`. 23 tests were never listed by any chunk's dry run and
+flag per test) is `docs/research/kill-matrix.json`, a snapshot of 2026-10-10: its entries for four test files since deleted or renamed (`frontmatter`, `media-writes`, `bloat`, `bulk`) were removed, so it holds 400 entries, and any decision to delete a test from it needs a fresh run. 23 tests were never listed by any chunk's dry run and
 are counted as zero-kill.
 
 | Group                                                       | Tests | Of which protected |
