@@ -208,7 +208,7 @@ const PLANTS = [
   },
   {
     gate: "tests",
-    file: "app/lib/mcp/tools.ts",
+    file: "app/lib/mcp/run-tool.ts",
     find: "if (tool.outside) return outsideResult(OUTSIDE_LABEL, value) as ToolResult;",
     replace: "",
     label: "outside text returned without the data notice",

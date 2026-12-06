@@ -5,7 +5,7 @@
 
 * a star bullet
 
-- a plus bullet
++ a plus bullet
 
 1. ordered
 2. second
@@ -36,8 +36,8 @@
 
 ---
 
----
+***
 
----
+___
 
----
+- - -

@@ -9,6 +9,7 @@ import { deskHealthAnswer, runHealth } from "~/lib/health.server";
 import { aiDoor } from "~/lib/mcp/door";
 import { clearTokenCache } from "~/lib/novels/repo.server";
 import { addPerson, mailbox, resetDb, testEnv } from "./env";
+import { serviceAccountKey } from "./google";
 import { fakeNovels, githubStyleKey } from "./novels";
 import { connectedEnv, fakeSite, SITE_ORIGIN } from "./site";
 
@@ -23,6 +24,32 @@ beforeEach(async () => {
 });
 
 describe("health", () => {
+  it("PLANT: a database error inside one check fails that check, and every other check still runs and reports", async () => {
+    const key = await serviceAccountKey();
+    const db = new Proxy(testEnv.DB, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target);
+        if (prop !== "prepare") return typeof value === "function" ? value.bind(target) : value;
+        return (sql: string) => {
+          if (/google_keys_seen|google_tokens/.test(sql))
+            throw new Error("D1_ERROR: internal error");
+          return target.prepare(sql);
+        };
+      },
+    });
+    const box = mailbox();
+    const { results } = await runHealth(
+      { ...testEnv, DB: db, EMAIL: box.EMAIL, GOOGLE_SA_KEY: key.json },
+      certsOk,
+    );
+    expect(results.find((r) => r.name === "google-service-account")).toMatchObject({
+      ok: false,
+      detail: expect.stringContaining("internal error"),
+    });
+    expect(results.find((r) => r.name === "config")?.ok).toBe(true);
+    expect(box.sent.length).toBeGreaterThan(0);
+  });
+
   it("sends nothing on a first run where every check passes", async () => {
     const box = mailbox();
     const { results, emailed } = await runHealth({ ...testEnv, EMAIL: box.EMAIL }, certsOk);

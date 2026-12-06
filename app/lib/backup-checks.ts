@@ -25,8 +25,22 @@ export const BACKUP_CRON = "17 3 * * *";
  */
 export const EXCLUDED_TABLES = ["google_tokens", "google_oauth_states", "drive_watch"] as const;
 
-/** Tables that exist nowhere else: the authorship record and the AI drafts saved beside Dustin's. */
-export const REQUIRED_TABLES = ["authorship", "item_drafts"] as const;
+/**
+ * Tables that exist nowhere else, so a dump missing one is not a backup: the authorship record, the AI drafts saved
+ * beside Dustin's, the posts and updates Carrel holds to send at their time (no site stores them), and the history
+ * that undo and the audit read.
+ */
+export const REQUIRED_TABLES = [
+  "authorship",
+  "item_drafts",
+  "schedules",
+  "changes",
+  "comments",
+  "book_moves",
+  "doc_edits",
+  "preview_link_records",
+  "transcript_changes",
+] as const;
 
 /** Carrel cannot run without its Owner, so a dump with no people row is an emptied or wrong database. */
 function ownerProblems(dump: DumpResult): string[] {

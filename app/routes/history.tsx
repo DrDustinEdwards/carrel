@@ -259,7 +259,17 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   const project = await requireSiteProject(env.DB, viewer, params.project, "edit");
   const form = await readForm(request);
   const version = String(form.get("version") ?? "");
-  const doc = await readDoc(env, project, params.item);
+  let doc: Awaited<ReturnType<typeof readDoc>>;
+  try {
+    doc = await readDoc(env, project, params.item);
+  } catch (error) {
+    // The page says so when the site is down (see the loader); a restore sent then says so too, not a 500.
+    if (error instanceof SiteNotConnected) return { ok: false as const, message: error.detail };
+    return {
+      ok: false as const,
+      message: "The site did not answer, so that version could not be restored.",
+    };
+  }
   if (!doc || !version) throw new Response("Not found", { status: 404 });
   // A restore would change what goes out at its time; the schedule is the person's to change first.
   if (

@@ -4,7 +4,7 @@
     "jscpd": "jscpd@5.4.0"
   },
   "baseline": {
-    "measured_at": "61372f9",
+    "measured_at": "7008655",
     "knip": {},
     "jscpd": {
       "clones": 34,
@@ -27,12 +27,11 @@
       "app/lib/books.server.ts": 773,
       "app/lib/google/book-docs.server.ts": 551,
       "app/lib/google/docs.server.ts": 1446,
-      "app/lib/health.server.ts": 649,
-      "app/lib/mcp/tools.ts": 1542,
+      "app/lib/health.server.ts": 538,
+      "app/lib/mcp/tools.ts": 1496,
       "app/lib/social/queue.server.ts": 710,
       "app/routes/book.file.tsx": 916,
       "app/routes/editor.tsx": 1362,
-      "scripts/lib/harness.mjs": 886,
       "test/door.test.ts": 975,
       "test/google.ts": 939,
       "test/harness/seed.ts": 1072,
@@ -40,12 +39,12 @@
     },
     "tests": {
       "files": 51,
-      "cases": 475
+      "cases": 476
     },
     "comments": {
-      "lines": 3823,
-      "code": 48288,
-      "percentage": 7.34
+      "lines": 3849,
+      "code": 48422,
+      "percentage": 7.36
     }
   }
 }

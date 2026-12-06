@@ -7,7 +7,8 @@
 
 import { AxeBuilder } from "@axe-core/playwright";
 
-import { launch, open, SCREENS, startHarness, visit } from "./lib/harness.mjs";
+import { launch, open, startHarness, visit } from "./lib/harness.mjs";
+import { SCREENS } from "./lib/screens.mjs";
 import { plural } from "@drdustinedwards/site-helpers/text";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];

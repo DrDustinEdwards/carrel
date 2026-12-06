@@ -129,6 +129,12 @@ export async function publishDue(
         run.refused++;
         continue;
       }
+      // The post or its project is gone: a retry every minute can never work.
+      if (error instanceof Response && error.status === 404) {
+        await refuse(env.DB, row, "The post is no longer there.");
+        run.refused++;
+        continue;
+      }
       run.failed++;
       logEvent(
         "schedule.failed",
