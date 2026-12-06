@@ -670,15 +670,8 @@ export const voicePacks = sqliteTable("voice_packs", {
     .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
 });
 
-// The last Cloudflare Access sync (0023_access_sync.sql, access-sync.server.ts): one row, replaced by each sync.
-export const accessSync = sqliteTable("access_sync", {
-  id: integer("id").primaryKey(),
-  syncedAt: text("synced_at").notNull(),
-  ok: integer("ok", { mode: "boolean" }).notNull(),
-  refusal: text("refusal"),
-  added: integer("added").notNull().default(0),
-  dropped: integer("dropped").notNull().default(0),
-});
+// The access_sync table (0023_access_sync.sql) is no longer used: Capsid's /ops/access-sync is gone. Its migration stays as
+// history and the table is left in place, so it has no definition here.
 
 // Live co-editing (0022_coediting.sql, workers/doc-room.ts). `rooms` is each file's shared working copy as
 // Markdown, mirrored by its room after every change so the nightly backup holds it; the room's own
