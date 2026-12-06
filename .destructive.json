@@ -54,7 +54,6 @@
       "people.tsx:roles": "Sets project roles; setting the previous roles puts them back.",
       "people.tsx:disable": "Disables a person; Enable puts their access back.",
       "people.tsx:enable": "Enables a person; Disable undoes it.",
-      "people.tsx:sync": "Sends the same whole access list again; the list is not changed.",
       "social.tsx:add-account": "Adds something new; nothing is removed or replaced.",
       "social.tsx:switches": "A setting the person edits in place; saving again with the old value puts it back.",
       "social.tsx:approve": "A decision recorded on the post, whose row is kept; nothing goes out until the queue sends it.",
