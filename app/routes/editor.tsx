@@ -4,27 +4,20 @@
 // viewer's role allows, each sending the room's text through site-api's version check.
 
 import { AiJobButtons, type AiJobAnswer } from "capsomer/react/ai-job-buttons";
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
 import { useHydrated } from "capsomer/react/hooks";
-import { Alert, Banner } from "capsomer/react/banner";
+import { Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
-import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
-import { DraftConfirms, OwnDraftBanner } from "~/components/draft-confirms";
+import { useConfirmAction } from "capsomer/react/confirm-dialog";
+import { OwnDraftBanner } from "~/components/draft-confirms";
 import { useMessage } from "capsomer/react/message";
 import { Panel } from "capsomer/react/panel";
-import {
-  PublishButton,
-  PublishGate,
-  gateStates,
-  type GateCheck,
-  type GateSite,
-} from "capsomer/react/publish-gate";
+import { type GateSite } from "capsomer/react/publish-gate";
 import { Time } from "capsomer/react/time";
 import { ItemStatus } from "~/components/item-status";
 import { exact, parse } from "capsomer/behavior/time";
 
-import { FlagsPanel } from "~/components/editor/flags-panel";
 import { Inspector } from "capsomer/react/inspector";
 import { commentsTab } from "~/components/editor/comments-tab";
 import {
@@ -37,523 +30,45 @@ import {
   useTypingRecede,
   useWorkspaceLayout,
 } from "capsomer/react/editor-workspace";
-import { ScheduleDialog } from "capsomer/react/schedule-dialog";
 import { ItemDetails } from "~/components/editor/item-details";
 import { PostFields } from "~/components/editor/post-fields";
-import { SearchFields } from "~/components/editor/search-fields";
-import { SearchSharingPanel } from "~/components/editor/search-sharing";
 import { useRoomEditing } from "~/components/editor/room-editing";
 import { HistoryPanel } from "~/components/history/history-panel";
 import { WritingSurface } from "~/components/editor/writing-surface";
 import { routerRenderLink } from "capsomer/react/link";
 import { SiteBinder } from "~/components/writing/binder";
-import { dismissFinding, itemFindings, listAiDrafts } from "~/lib/ai.server";
-import { lastAiPublication, publishedByLine } from "~/lib/ai-publish.server";
-import { roomNames } from "~/lib/comments.server";
-import { listTranscriptDrafts } from "~/lib/transcripts.server";
-import {
-  discardDraft,
-  mayPublishItem,
-  readDoc,
-  readDraft,
-  readOwnDraft,
-  writeToSite,
-  type WriteOutcome,
-} from "~/lib/content.server";
-import { getEnv, getViewer } from "~/lib/context";
-import { listRevisions, readRevision } from "~/lib/history.server";
-import {
-  choicesOf,
-  merged,
-  mergePlan,
-  type MergePick as Pick,
-} from "capsomer/behavior/draft-compare";
-import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { joinSource, splitSource } from "@drdustinedwards/site-helpers/frontmatter";
-import { type PostField, type SearchField } from "@dustinedwards/site-api/frontmatter";
-import { listSections } from "~/lib/legal.server";
 import { kindNoun, kindWord } from "~/lib/kind-words";
 import { siteState } from "~/lib/save-state";
-import { importFromDocs, lastSentDoc, sendToDocs } from "~/lib/google/send-docs.server";
-import { isConnected } from "~/lib/google/oauth.server";
-import { pageStats } from "~/lib/google/search-console.server";
-import { GoogleNotConnected } from "~/lib/google/service-account.server";
-import { searchItems, sitePaths } from "~/lib/index.server";
-import { requireSiteProject } from "~/lib/projects.server";
 import { transitionsFor } from "capsomer/publish-transition";
 import { PageHead } from "capsomer/react/page-head";
-import type { RoomViewer } from "@dustinedwards/site-runtime/doc-room";
-import { can } from "~/lib/roles";
-import { requireCan } from "~/lib/people.server";
-import {
-  mergeRoom,
-  openRoom,
-  rebaseRoom,
-  replaceRoom,
-  roomPath,
-  roomText,
-  roomVersion,
-  saveRoom,
-  editorsSincePublish,
-  siteCoauthors,
-  withOthers,
-} from "~/lib/rooms.server";
-import type { ChartFinding } from "~/lib/chart-check.client";
-import { featureImageFault, imagesWithoutAlt, searchFieldFaults, seoCheck } from "~/lib/seo-checks";
 import { siteFigureMarkup } from "~/lib/site-markdown";
-import { heldFor } from "~/lib/schedules.server";
-import { siteClient, siteConnection, projectHead, SiteNotConnected } from "~/lib/sites.server";
-import { siteBinderTree } from "~/lib/writing/binder";
-import { confirmationRequired, confirmationSatisfied } from "@dustinedwards/site-runtime/confirm";
-import { readForm } from "~/lib/form.server";
+
+import { DraftPanel } from "~/components/editor/draft-panel";
+import { ChecksTab, SearchTab } from "~/components/editor/inspector-tabs";
+import { EditorDialogs, type Ask } from "~/components/editor/editor-dialogs";
+import { useEditorChecks } from "~/components/editor/use-checks";
+import { loadEditor } from "~/lib/editor/page.server";
+import { runEditorAction, type ActionResult } from "~/lib/editor/page-actions.server";
 
 import type { Route } from "./+types/editor";
 import "capsomer/editor-workspace.css";
 import "capsomer/ai-job-buttons.css";
 import "capsomer/inspector.css";
 
-/** The editor shows the newest revisions; the history page lists them all. */
-const HISTORY_SHOWN = 8;
+export function loader(args: Route.LoaderArgs): ReturnType<typeof loadEditor> {
+  return loadEditor(args);
+}
+
+export function action(args: Route.ActionArgs): Promise<ActionResult> {
+  return runEditorAction(args);
+}
 
 const MergePanel = lazy(() => import("~/components/editor/merge-panel"));
 
 export function meta({ loaderData: data }: Route.MetaArgs) {
   return [{ title: data ? `${data.title || data.itemId} · Carrel` : "Carrel" }];
-}
-
-/**
- * The merge of the room's unsaved text with the site's newer copy, over the site's own revision of the
- * version the room started from (null when the site no longer holds it). `from` is the room's text as
- * a hash, so the merge is refused if anyone typed after it was read.
- */
-async function mergeOf(
-  env: Env,
-  project: Parameters<typeof readRevision>[1],
-  itemId: string,
-  room: { markdown: string; version: string | null },
-  site: { source: string; version: string },
-) {
-  const base = room.version ? await readRevision(env, project, itemId, room.version) : null;
-  return {
-    plan: mergePlan(room.markdown, site.source, base),
-    from: await sha256Hex(room.markdown),
-    fromVersion: room.version ?? "",
-    siteVersion: site.version,
-  };
-}
-
-export async function loader({ params, context }: Route.LoaderArgs) {
-  const env = getEnv(context);
-  const viewer = getViewer(context);
-  const project = await requireSiteProject(env.DB, viewer, params.project, "read");
-  const itemId = params.item;
-
-  let doc = null;
-  let siteError: string | null = null;
-  try {
-    doc = await readDoc(env, project, itemId);
-  } catch (error) {
-    siteError =
-      error instanceof SiteNotConnected
-        ? error.detail
-        : "The site did not answer, so this shows your Carrel draft only.";
-  }
-  // An item that exists only as an AI draft is still the person's to open: the list shows it.
-  const aiDrafts = await listAiDrafts(env.DB, project, viewer, itemId);
-  const transcriptDrafts = await listTranscriptDrafts(env.DB, project, viewer, itemId);
-  if (
-    !doc &&
-    !siteError &&
-    aiDrafts.length === 0 &&
-    !(await readDraft(env.DB, project, viewer, itemId))
-  )
-    throw new Response("Not found", { status: 404 });
-  // Everyone on the item works in its room. A site that did not answer leaves a room not started yet
-  // unstarted, and the page read only.
-  const opened = await openRoom(env, project, viewer, itemId, {
-    dialect: "site",
-    current: doc ? { source: doc.source, version: doc.version } : null,
-    unknown: Boolean(siteError),
-  });
-  // The site moved on under unsaved text: someone who may edit merges the two before the next save.
-  const merge =
-    opened?.behind && doc && can(project.role, "edit")
-      ? await mergeOf(
-          env,
-          project,
-          itemId,
-          { markdown: opened.source, version: opened.version },
-          doc,
-        )
-      : null;
-  const roomViewer: RoomViewer = {
-    id: viewer.id,
-    name: viewer.name || viewer.email,
-    access: can(project.role, "edit") ? "edit" : "suggest",
-    ...(project.role === "owner" ? { deletesAny: true } : {}),
-  };
-
-  // The site's revisions of this item, for the History panel. A site that does not answer leaves the
-  // panel saying so, never the editor failing.
-  let revisions: Awaited<ReturnType<typeof listRevisions>> = null;
-  let historyError: string | null = null;
-  if (doc) {
-    try {
-      revisions = await listRevisions(env, project, itemId);
-    } catch (error) {
-      historyError =
-        error instanceof SiteNotConnected
-          ? error.detail
-          : "The site did not answer, so its history is not shown.";
-    }
-  }
-
-  const [targets, flags, aiPublished, sentDoc, googleConnected, search, sections, canPublish] =
-    await Promise.all([
-      searchItems(env.DB, project.id, {}),
-      itemFindings(env.DB, project, itemId),
-      lastAiPublication(env.DB, project, itemId),
-      lastSentDoc(env.DB, project, itemId),
-      can(project.role, "send_external") ? isConnected(env.DB, viewer) : Promise.resolve(false),
-      pageStats(env, project, doc?.path ?? null),
-      listSections(env.DB),
-      // The Owner publishes any post; an Author only one they wrote (roles.ts).
-      mayPublishItem(env.DB, project, viewer, itemId),
-    ]);
-  // Images go in only for someone who may edit, and only on a site with a media library. A site that
-  // does not answer leaves the editor without them rather than failing the page.
-  let mediaAccept: string | null = null;
-  let searchFields: SearchField[] = [];
-  let postFields: PostField[] = [];
-  // What Carrel holds for the post: a draft's publish, or a live post's waiting update, which its Author can reopen.
-  const held = doc ? await heldFor(env.DB, project.id, itemId) : null;
-  const publishHeld = doc?.status === "draft" && held?.kind === "publish" ? held : null;
-  const pendingUpdate =
-    doc?.status === "published" && held?.kind === "update"
-      ? { publishAt: held.publishAt, source: held.source ?? "" }
-      : null;
-  if ((can(project.role, "edit") || canPublish) && !siteError) {
-    try {
-      const { capabilities } = await siteClient(env, project.site).meta();
-      mediaAccept =
-        can(project.role, "edit") && capabilities.media
-          ? (capabilities.mediaUpload?.types.join(",") ?? null)
-          : null;
-      searchFields = capabilities.searchFields ?? [];
-      postFields = capabilities.postFields ?? [];
-    } catch {
-      mediaAccept = null;
-    }
-  }
-  const coauthors = revisions
-    ? await siteCoauthors(env.DB, project.id, itemId)
-    : new Map<string, string[]>();
-  // Named in the publish confirmation: everyone who edited since the last publish.
-  const editors = canPublish ? await editorsSincePublish(env, project, itemId) : [];
-  const paths = sitePaths(targets);
-  const connection = siteConnection(env, project.site);
-  const linkTargets: { href: string; title: string; state: "published" | "scheduled" | "draft" }[] =
-    targets
-      .filter((t) => t.itemId !== itemId && paths.has(t.itemId))
-      .map((t) => ({ href: paths.get(t.itemId)!, title: t.title || t.itemId, state: t.status }));
-
-  return {
-    project: {
-      ...projectHead(project),
-      siteId: project.site,
-    },
-    itemId,
-    binder: siteBinderTree(targets, `/p/${project.slug}`),
-    canEdit: can(project.role, "edit") && opened !== null,
-    media: mediaAccept
-      ? { endpoint: `/p/${encodeURIComponent(project.slug)}/media/api`, accept: mediaAccept }
-      : null,
-    canPublish,
-    editors,
-    // Dismissing a flag clears it for publish on any post, so it stays the Owner's.
-    canDismiss: can(project.role, "publish"),
-    scheduleError: held?.error ?? null,
-    searchFields,
-    postFields,
-    pendingUpdate,
-    title: doc?.title ?? "",
-    kind: doc?.kind ?? null,
-    status: publishHeld ? ("scheduled" as const) : (doc?.status ?? null),
-    path: doc?.path ?? null,
-    everPublished: Boolean(doc?.publishedAt),
-    publishedAt: doc?.publishedAt ?? null,
-    liveUrl:
-      doc?.path && connection.state === "connected"
-        ? new URL(doc.path, connection.origin).href
-        : null,
-    // For the search and sharing preview: the site's origin, and the post's address, or the one its published siblings show.
-    origin: connection.state === "connected" ? connection.origin : null,
-    address: doc?.path ?? paths.get(itemId) ?? null,
-    publishAt: publishHeld?.publishAt ?? null,
-    version: doc?.version ?? null,
-    source: opened?.source ?? doc?.source ?? "",
-    baseVersion: opened ? opened.version : (doc?.version ?? null),
-    unsaved: opened?.unsaved ?? false,
-    ownDraft: opened?.ownDraft ?? null,
-    // The site moved on since the room's copy was started: saving it would be refused as stale.
-    behind: opened?.behind ?? false,
-    merge,
-    room: opened
-      ? {
-          path: roomPath("p", project.slug, itemId),
-          viewer: roomViewer,
-          names: await roomNames(env.DB, project.id),
-        }
-      : null,
-    siteError,
-    revisions: revisions
-      ? revisions.slice(0, HISTORY_SHOWN).map((r) => ({
-          version: r.version,
-          at: r.at,
-          author: withOthers(r.author, coauthors.get(r.version)),
-          message: r.message,
-        }))
-      : null,
-    revisionCount: revisions?.length ?? 0,
-    historyError,
-    linkTargets,
-    sections: sections.map((s) => ({ key: s.key, title: s.title })),
-    flags,
-    aiDrafts,
-    transcriptDrafts,
-    aiPublished: aiPublished
-      ? {
-          line: publishedByLine(aiPublished.client, aiPublished.person),
-          at: aiPublished.publishedAt,
-        }
-      : null,
-    canSend: can(project.role, "send_external"),
-    googleConnected,
-    sentDoc: sentDoc ? { url: sentDoc.url, at: sentDoc.createdAt } : null,
-    search: search
-      ? {
-          clicks: search.clicks,
-          impressions: search.impressions,
-          position: Math.round(search.position * 10) / 10,
-          start: search.startDate,
-          end: search.endDate,
-        }
-      : null,
-  };
-}
-
-type ActionResult =
-  | { intent: "discard"; discarded: true }
-  | { intent: "publish"; needsConfirm: true }
-  | { intent: "dismiss-flag"; dismissed: number }
-  | { intent: "merge"; ok: boolean; message: string }
-  | { intent: "write"; outcome: WriteOutcome }
-  | { intent: "google"; ok: boolean; message: string; url?: string; imported?: boolean };
-
-export async function action({
-  params,
-  request,
-  context,
-}: Route.ActionArgs): Promise<ActionResult> {
-  const env = getEnv(context);
-  const viewer = getViewer(context);
-  const project = await requireSiteProject(env.DB, viewer, params.project, "read");
-  const itemId = params.item;
-  const form = await readForm(request);
-  const intent = String(form.get("intent") ?? "");
-  // Every write sends the room's text at that moment, checked against the room's version.
-  const fromRoom = (
-    write: (source: string, expectedVersion: string | null) => Promise<WriteOutcome>,
-  ) => saveRoom(env, project, viewer, itemId, write);
-  const onSiteVersion = (version: string | null) => {
-    if (!version) throw new Response("Save the post to the site first.", { status: 400 });
-    return version;
-  };
-  /** A write with no text, then the room takes the site's new version if nothing else changed. */
-  const withoutText = async (action: "unschedule" | "unpublish") => {
-    const version = await roomVersion(env, project, itemId);
-    if (!version)
-      throw new Response(
-        action === "unpublish"
-          ? "Only a post on the site can be unpublished."
-          : "Only a post on the site has a schedule.",
-        { status: 400 },
-      );
-    const outcome = await writeToSite(env, project, viewer, itemId, {
-      action,
-      expectedVersion: version,
-    });
-    const now = outcome.ok ? await readDoc(env, project, itemId) : null;
-    if (now) await rebaseRoom(env, project, itemId, { version: now.version, source: now.source });
-    return outcome;
-  };
-
-  switch (intent) {
-    case "discard": {
-      if (!confirmationSatisfied(form)) throw confirmationRequired();
-      // Everyone in the room goes back to the site's text.
-      const current = await readDoc(env, project, itemId);
-      if (!current)
-        throw new Response("Only a post on the site has a version to go back to.", { status: 400 });
-      await replaceRoom(env, project, viewer, itemId, {
-        markdown: current.source,
-        version: current.version,
-      });
-      return { intent, discarded: true };
-    }
-    case "use-own-draft": {
-      if (!confirmationSatisfied(form)) throw confirmationRequired();
-      // The person's own draft from before live editing, put in the room for everyone.
-      const own = await readOwnDraft(env.DB, project, viewer, itemId);
-      if (!own) throw new Response("That draft is gone.", { status: 404 });
-      await replaceRoom(env, project, viewer, itemId, {
-        markdown: own.source,
-        version: (await roomVersion(env, project, itemId)) ?? own.baseVersion,
-        unsaved: true,
-      });
-      await discardDraft(env.DB, project, viewer, itemId);
-      return { intent: "discard", discarded: true };
-    }
-    case "merge": {
-      // The picks are applied to the merge as it stands now, read again, never to text the browser sends.
-      requireCan(project, "edit");
-      let picks: Pick[];
-      try {
-        picks = JSON.parse(String(form.get("picks") ?? "")) as Pick[];
-      } catch {
-        throw new Response("Bad request", { status: 400 });
-      }
-      if (
-        !Array.isArray(picks) ||
-        !picks.every((p) => p === "mine" || p === "theirs" || p === "both")
-      )
-        throw new Response("Bad request", { status: 400 });
-      const room = await roomText(env, project, itemId);
-      const site = await readDoc(env, project, itemId);
-      if (!site)
-        throw new Response("Only a post on the site has a copy to merge with.", { status: 400 });
-      const now = await mergeOf(env, project, itemId, room, site);
-      const moved = {
-        intent,
-        ok: false,
-        message:
-          "The text changed while you were merging, so the merge is shown again with the newest text.",
-      } as const;
-      if (
-        now.from !== form.get("from") ||
-        now.fromVersion !== form.get("fromVersion") ||
-        now.siteVersion !== form.get("siteVersion") ||
-        choicesOf(now.plan).length !== picks.length
-      )
-        return moved;
-      const done = await mergeRoom(env, project, viewer, itemId, {
-        from: room,
-        site,
-        merged: merged(now.plan, picks),
-      });
-      return done
-        ? { intent, ok: true, message: "Merged for everyone. Save to send it to the site." }
-        : moved;
-    }
-    case "drop-own-draft":
-      if (!confirmationSatisfied(form)) throw confirmationRequired();
-      await discardDraft(env.DB, project, viewer, itemId);
-      return { intent: "discard", discarded: true };
-    case "dismiss-flag": {
-      if (!confirmationSatisfied(form)) throw confirmationRequired();
-      const id = Number(form.get("flag"));
-      if (!Number.isInteger(id)) throw new Response("Bad request", { status: 400 });
-      await dismissFinding(env.DB, project, viewer, id, itemId);
-      return { intent, dismissed: id };
-    }
-    case "send-to-docs":
-    case "import-from-docs": {
-      if (intent === "import-from-docs") {
-        if (!confirmationSatisfied(form)) throw confirmationRequired();
-      }
-      try {
-        if (intent === "send-to-docs") {
-          const sent = await sendToDocs(env, project, viewer, itemId);
-          return sent.ok
-            ? { intent: "google", ok: true, message: "Sent to Google Docs.", url: sent.url }
-            : { intent: "google", ok: false, message: sent.message };
-        }
-        const imported = await importFromDocs(env, project, viewer, itemId);
-        return imported.ok
-          ? {
-              intent: "google",
-              ok: true,
-              imported: true,
-              message: `Imported ${imported.words} words from Google Docs as your draft.`,
-            }
-          : { intent: "google", ok: false, message: imported.message };
-      } catch (error) {
-        if (error instanceof GoogleNotConnected)
-          return { intent: "google", ok: false, message: error.detail };
-        throw error;
-      }
-    }
-    case "save":
-      return {
-        intent: "write",
-        outcome: await fromRoom((source, expectedVersion) =>
-          writeToSite(env, project, viewer, itemId, { action: "save", source, expectedVersion }),
-        ),
-      };
-    case "publish": {
-      // Refused before the ceremony, so a person who may not publish is never asked to confirm.
-      if (!(await mayPublishItem(env.DB, project, viewer, itemId)))
-        throw new Response("Forbidden", { status: 403 });
-      if (!(await roomVersion(env, project, itemId)))
-        throw new Response("Save the post to the site before publishing it.", { status: 400 });
-      const current = await readDoc(env, project, itemId);
-      // The site's ceremony, kept: a post that has never been public is published only on a second, explicit ask.
-      if (current && !current.publishedAt && form.get("confirm") !== "first-publish")
-        return { intent, needsConfirm: true };
-      // The text the publisher was shown when they opened Publish, as a hash: anyone typing in the room after that is
-      // not published under their name unseen.
-      const shown = form.get("shown");
-      return {
-        intent: "write",
-        outcome: await fromRoom(async (source, expectedVersion) =>
-          typeof shown === "string" && shown !== (await sha256Hex(source))
-            ? {
-                ok: false,
-                reason: "refused",
-                message:
-                  "Someone changed the text after you opened Publish, so nothing was published. Read it again, then publish.",
-              }
-            : writeToSite(env, project, viewer, itemId, {
-                action: "publish",
-                source,
-                expectedVersion: onSiteVersion(expectedVersion),
-              }),
-        ),
-      };
-    }
-    case "schedule": {
-      const publishAt = String(form.get("publishAt") ?? "");
-      if (!(await roomVersion(env, project, itemId)) || Number.isNaN(Date.parse(publishAt)))
-        throw new Response("A schedule needs a saved post and a time.", { status: 400 });
-      return {
-        intent: "write",
-        outcome: await fromRoom((source, expectedVersion) =>
-          writeToSite(env, project, viewer, itemId, {
-            action: "schedule",
-            source,
-            expectedVersion: onSiteVersion(expectedVersion),
-            publishAt: new Date(publishAt).toISOString(),
-          }),
-        ),
-      };
-    }
-    case "unschedule":
-    case "unpublish":
-      return { intent: "write", outcome: await withoutText(intent) };
-    default:
-      throw new Response("Bad request", { status: 400 });
-  }
 }
 
 export default function EditorRoute({ loaderData }: Route.ComponentProps) {
@@ -568,19 +83,7 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
   const hydrated = useHydrated();
   const exactTime = (iso: string) => exact(parse(iso), hydrated ? undefined : "UTC");
   const [layout, chooseLayout] = useWorkspaceLayout("carrel:editor-layout");
-  const asking = useConfirmAction<{
-    kind:
-      | "discard"
-      | "drop-draft"
-      | "put-draft"
-      | "import"
-      | "schedule"
-      | "dismiss"
-      | "save-live"
-      | "unschedule"
-      | "publish";
-    flag?: number;
-  }>();
+  const asking = useConfirmAction<Ask>();
   const writer = useFetcher<ActionResult>();
   const aiJob = useFetcher<AiJobAnswer>();
   const { say } = useMessage();
@@ -708,119 +211,7 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
           }
         : null,
   };
-  const seo = useMemo(
-    () =>
-      seoCheck(data.project.siteId, source, {
-        kind: data.kind,
-        origin: data.origin,
-        path: data.address,
-        searchFields: data.searchFields,
-      }),
-    [source, data.kind, data.project.siteId, data.origin, data.address, data.searchFields],
-  );
-  // The chart check runs on Prelum's own chart code, loaded only when the text holds a chart, a moment
-  // after the typing stops (lib/chart-check.client.ts).
-  const body = splitSource(source).body;
-  const hasChart = body.includes(":::chart");
-  const [checkedFindings, setChartFindings] = useState<ChartFinding[]>([]);
-  const chartFindings = hasChart ? checkedFindings : [];
-  useEffect(() => {
-    if (!hasChart) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      void import("~/lib/chart-check.client").then(
-        (m) => live && setChartFindings(m.checkCharts(body)),
-      );
-    }, 800);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [body, hasChart]);
-  // Open flags never stop a publish here (checks and reviewers flag, they do not decide), so each is advisory.
-  const gateChecks: GateCheck[] = data.flags.map((f) => ({
-    id: `flag-${f.id}`,
-    name: "Flag",
-    required: false,
-    ok: f.status !== "open",
-    cause: f.message,
-    pass: "Dismissed",
-    href: "#flags",
-    fix: "Change the text, or dismiss the flag.",
-  }));
-  // An image with no alt text blocks the publish (writeToSite refuses it too), one required check per image.
-  for (const [i, image] of imagesWithoutAlt(source).entries()) {
-    gateChecks.push({
-      id: `alt-${i}`,
-      name: "Alt text",
-      required: true,
-      ok: false,
-      cause: `${image.src || image.excerpt} has no alt text (line ${image.line})`,
-      pass: "Every image has alt text",
-      href: "#seo",
-      fix: "Describe what the image shows, in a sentence.",
-    });
-  }
-  // A share image with no alt text and a canonical that is not a full https address block it too (writeToSite refuses them).
-  for (const fault of seo ? searchFieldFaults(splitSource(source).front, data.searchFields) : []) {
-    gateChecks.push({
-      id: `search-${fault.field}`,
-      name: fault.field === "imageAlt" ? "Share image alt text" : "Canonical address",
-      required: true,
-      ok: false,
-      cause: fault.message,
-      pass: "Sound",
-      href: "#search-fields",
-      fix:
-        fault.field === "imageAlt"
-          ? "Describe the share image, or remove it."
-          : "Enter the original's full https:// address, or clear the box.",
-    });
-  }
-  // A feature image with no alt text blocks it too, unless marked decorative (the site refuses it).
-  const featureFault = featureImageFault(splitSource(source).front, data.postFields);
-  if (featureFault) {
-    gateChecks.push({
-      id: "post-featureImageAlt",
-      name: "Feature image alt text",
-      required: true,
-      ok: false,
-      cause: featureFault,
-      pass: "Sound",
-      href: "#post-fields",
-      fix: "Describe the feature image, mark it decorative, or remove it.",
-    });
-  }
-  // The other search and sharing checks are advisory: the gate names each and points to the panel.
-  for (const [i, f] of (seo?.findings ?? []).entries()) {
-    if (f.check === "image-alt" || f.check === "imageAlt" || f.check === "canonical") continue;
-    gateChecks.push({
-      id: `seo-${i}`,
-      name: "Search and sharing",
-      required: false,
-      ok: false,
-      cause: f.message,
-      pass: "Fits",
-      href: "#seo",
-      fix: "Change the post's details or the image.",
-    });
-  }
-
-  // The chart check: Prelum's strictCharts problems and its warnings, one advisory line each.
-  for (const [i, f] of chartFindings.entries()) {
-    gateChecks.push({
-      id: `chart-${i}`,
-      name: "Chart",
-      required: false,
-      ok: false,
-      cause: `${f.message} (line ${f.line})`,
-      pass: "Reads well",
-      href: "#write",
-      fix: f.strict
-        ? "Change the chart's directive: its title, its series or its words."
-        : "Change the chart's directive if it helps the reader.",
-    });
-  }
+  const { seo, gateChecks } = useEditorChecks(data, source);
 
   const historyPath = `/p/${encodeURIComponent(data.project.slug)}/e/${encodeURIComponent(data.itemId)}/history`;
   const ask = (
@@ -843,10 +234,6 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
     if (data.pendingUpdate && data.status === "published") ask("save-live", opener);
     else void send("save");
   }
-
-  // Scheduling on a live post schedules an update; the live post stays until then.
-  const scheduleUpdate = data.status === "published";
-  const pendingAt = data.pendingUpdate?.publishAt ?? null;
 
   return (
     <div className="cap-admin-page app-editor" data-layout={layout}>
@@ -998,99 +385,20 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
           label={`About this ${kindNoun(data.kind)}`}
           head={
             <>
-              {data.canEdit ? (
-                <Panel title="This draft">
-                  <div className="cap-stack" data-gap="4">
-                    <p role="status" className="app-savestate">
-                      {saveState}
-                    </p>
-                    {failure ? <Alert tone="crit">{failure.message}</Alert> : null}
-                    {google ? (
-                      google.ok ? (
-                        <Banner tone="ok">
-                          {google.message}{" "}
-                          {google.url ? (
-                            <a href={google.url} target="_blank" rel="noreferrer">
-                              Open the Doc<span className="cap-sr-only"> (opens in a new tab)</span>
-                            </a>
-                          ) : null}
-                        </Banner>
-                      ) : (
-                        <Alert tone="crit">{google.message}</Alert>
-                      )
-                    ) : null}
-                    <div className="cap-cluster">
-                      {!onSite && maySave ? (
-                        <Button
-                          variant="primary"
-                          pending={busy}
-                          onClick={(event) => saveToSite(event.currentTarget)}
-                        >
-                          Save draft to the site
-                        </Button>
-                      ) : null}
-                      {onSite && maySave && saveTransition ? (
-                        <Button
-                          variant={data.status === "draft" ? "default" : "primary"}
-                          pending={busy}
-                          onClick={(event) => saveToSite(event.currentTarget)}
-                        >
-                          {/* Beside a scheduled update, plain "Update" could mean either; this one changes the live post now. */}
-                          {data.status === "published" && data.canPublish
-                            ? "Update the live post now"
-                            : saveTransition.label}
-                        </Button>
-                      ) : null}
-                      {onSite && data.canPublish && data.status === "scheduled" ? (
-                        <Button pending={busy} onClick={() => void send("unschedule")}>
-                          Revert to draft
-                        </Button>
-                      ) : null}
-                      {onSite && data.canPublish && data.status !== "published" ? (
-                        <Button onClick={(event) => ask("schedule", event.currentTarget)}>
-                          Schedule
-                        </Button>
-                      ) : null}
-                      {onSite && data.canPublish && data.status === "published" ? (
-                        <Button onClick={(event) => ask("schedule", event.currentTarget)}>
-                          {data.pendingUpdate
-                            ? "Replace the scheduled update"
-                            : "Schedule as an update"}
-                        </Button>
-                      ) : null}
-                      {room.unsaved && onSite ? (
-                        <Button
-                          variant="quiet"
-                          pending={busy}
-                          onClick={(event) => ask("discard", event.currentTarget)}
-                        >
-                          Discard unsaved changes
-                        </Button>
-                      ) : null}
-                    </div>
-                    {data.canSend && data.googleConnected ? (
-                      <div className="cap-cluster">
-                        <Button
-                          variant="quiet"
-                          pending={busy}
-                          onClick={() => void send("send-to-docs")}
-                        >
-                          Send to Google Docs
-                        </Button>
-                        {data.sentDoc ? (
-                          <Button
-                            variant="quiet"
-                            pending={busy}
-                            onClick={(event) => ask("import", event.currentTarget)}
-                          >
-                            Import from Docs
-                          </Button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                </Panel>
-              ) : null}
+              <DraftPanel
+                data={data}
+                saveState={saveState}
+                failure={failure}
+                google={google}
+                onSite={onSite}
+                maySave={maySave}
+                busy={busy}
+                saveLabel={saveTransition?.label ?? null}
+                unsaved={room.unsaved}
+                saveToSite={saveToSite}
+                send={send}
+                ask={ask}
+              />
             </>
           }
           tabs={[
@@ -1139,44 +447,20 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
               label: "Checks",
               count: gateChecks.filter((c) => !c.ok).length,
               content: (
-                <div className="cap-stack" data-gap="6">
-                  {onSite && data.canPublish && hydrated ? (
-                    <>
-                      <PublishButton
-                        gateId="publish-gate"
-                        site={gateSite}
-                        state={gateStates([gateSite], gateChecks).overall}
-                        busy={busy}
-                        summaryId="publish-gate-sum"
-                        size="default"
-                        onPublish={() => {
-                          shownAtPublish.current = source;
-                          ask("publish", null);
-                        }}
-                        onUnpublish={() => void unpublish()}
-                      />
-                      <PublishGate
-                        id="publish-gate"
-                        summaryId="publish-gate-sum"
-                        label="Publish checks"
-                        sites={[gateSite]}
-                        checks={gateChecks}
-                        actions="none"
-                      />
-                    </>
-                  ) : null}
-                  {data.flags.length > 0 ||
-                  data.aiDrafts.length > 0 ||
-                  data.transcriptDrafts.length > 0 ? (
-                    <FlagsPanel
-                      flags={data.flags}
-                      aiDrafts={data.aiDrafts}
-                      transcriptDrafts={data.transcriptDrafts}
-                      canPublish={data.canDismiss}
-                      onDismiss={(button, flag) => ask("dismiss", button, flag)}
-                    />
-                  ) : null}
-                </div>
+                <ChecksTab
+                  data={data}
+                  gateChecks={gateChecks}
+                  gateSite={gateSite}
+                  onSite={onSite}
+                  busy={busy}
+                  hydrated={hydrated}
+                  onPublish={() => {
+                    shownAtPublish.current = source;
+                    ask("publish", null);
+                  }}
+                  onUnpublish={() => void unpublish()}
+                  onDismiss={(button, flag) => ask("dismiss", button, flag)}
+                />
               ),
             },
             commentsTab(data.room ? editing.panels : null),
@@ -1184,36 +468,13 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
               value: "search",
               label: "Search",
               content: seo ? (
-                <div className="cap-stack" data-gap="6">
-                  {data.searchFields.length > 0 ? (
-                    <SearchFields
-                      source={source}
-                      onChange={setSource}
-                      readOnly={readOnly || !data.canEdit}
-                      listed={data.searchFields}
-                      site={data.project.siteId}
-                      origin={data.origin}
-                      media={data.media}
-                    />
-                  ) : null}
-                  <SearchSharingPanel check={seo} />
-                  {data.search ? (
-                    <Panel
-                      title="Search"
-                      src={`${data.search.start} to ${data.search.end}`}
-                      size="sm"
-                    >
-                      <dl className="app-facts">
-                        <dt>Clicks</dt>
-                        <dd className="cap-num">{data.search.clicks}</dd>
-                        <dt>Impressions</dt>
-                        <dd className="cap-num">{data.search.impressions}</dd>
-                        <dt>Position</dt>
-                        <dd className="cap-num">{data.search.position}</dd>
-                      </dl>
-                    </Panel>
-                  ) : null}
-                </div>
+                <SearchTab
+                  data={data}
+                  seo={seo}
+                  source={source}
+                  setSource={setSource}
+                  readOnly={readOnly || !data.canEdit}
+                />
               ) : null,
             },
             {
@@ -1241,121 +502,13 @@ function Editor({ data }: { data: Route.ComponentProps["loaderData"] }) {
         />
       </div>
 
-      <DraftConfirms asking={asking} send={send} />
-      <ConfirmDialog
-        {...asking.props}
-        open={asking.subject?.kind === "publish"}
-        title={`Publish to ${data.project.site}?`}
-        lead={
-          data.everPublished
-            ? "The post goes public at once."
-            : "Publishing for the first time cannot be taken back quietly: it goes public at once."
-        }
-        body={[
-          data.editors.length > 0
-            ? `Edited since the last publish by ${data.editors.join(", ")}.`
-            : "No one has edited it since the last publish.",
-        ]}
-        action={`Publish to ${data.project.site}`}
-        perform={async () => {
-          try {
-            await writeThrough("publish", {
-              confirm: "first-publish",
-              shown: await sha256Hex(shownAtPublish.current),
-            });
-            say(`Published to ${data.project.site}.`);
-          } catch (error) {
-            say(`Could not publish: ${errorMessage(error)}`);
-          }
-        }}
-      />
-      <ConfirmDialog
-        {...asking.props}
-        open={asking.subject?.kind === "discard"}
-        title="Discard the unsaved changes?"
-        lead="The text goes back to the site's version for everyone working on it, and every change since the last save is lost, suggestions too. This cannot be undone."
-        body={[]}
-        action="Discard unsaved changes"
-        perform={async () => void (await send("discard", { confirmed: "1" }))}
-      />
-      <ConfirmDialog
-        {...asking.props}
-        open={asking.subject?.kind === "import"}
-        title="Import from Google Docs?"
-        lead="The Doc's text replaces your working draft. This cannot be undone."
-        body={[]}
-        action="Import and replace"
-        perform={async () => void (await send("import-from-docs", { confirmed: "1" }))}
-      />
-      <ConfirmDialog
-        {...asking.props}
-        open={asking.subject?.kind === "dismiss"}
-        title="Dismiss this flag?"
-        lead="A dismissed flag no longer holds publish, and it cannot be reopened."
-        body={
-          asking.subject?.flag !== undefined
-            ? [data.flags.find((f) => f.id === asking.subject?.flag)?.message ?? ""]
-            : []
-        }
-        action="Dismiss flag"
-        perform={async () => {
-          if (asking.subject?.flag !== undefined)
-            await writer.submit(
-              { intent: "dismiss-flag", flag: String(asking.subject.flag), confirmed: "1" },
-              { method: "post" },
-            );
-        }}
-      />
-      <ConfirmDialog
-        {...asking.props}
-        open={asking.subject?.kind === "save-live"}
-        title="Change the live post now?"
-        lead={
-          data.pendingUpdate
-            ? `Your save changes the live ${kindNoun(data.kind)} at once. The update scheduled for ${exactTime(data.pendingUpdate.publishAt)} still waits, and its own text replaces the live one then, without this change. To keep this change, replace the scheduled update with it.`
-            : ""
-        }
-        body={[]}
-        action="Save to the live post"
-        perform={async () => void (await send("save"))}
-      />
-      <ConfirmDialog
-        {...asking.props}
-        open={asking.subject?.kind === "unschedule"}
-        title="Cancel the scheduled update?"
-        lead={
-          data.pendingUpdate
-            ? `The live ${kindNoun(data.kind)} stays as it is, and the update's text is dropped from the site. This cannot be undone.`
-            : ""
-        }
-        body={[]}
-        action="Cancel the update"
-        cancelLabel="Keep the update"
-        perform={async () => void (await send("unschedule"))}
-      />
-      <ScheduleDialog
-        returnTo={asking.props.returnTo}
-        onClose={asking.close}
-        open={asking.subject?.kind === "schedule"}
-        title={
-          scheduleUpdate
-            ? pendingAt
-              ? "Replace the scheduled update"
-              : `Schedule an update to this ${kindNoun(data.kind)}`
-            : `Schedule this ${kindNoun(data.kind)}`
-        }
-        description={
-          scheduleUpdate
-            ? `The live ${kindNoun(data.kind)} stays as it is. Carrel sends the text in the editor to the site at the time you choose${pendingAt ? ", in place of the update scheduled now" : ""}. You can cancel it before then.`
-            : undefined
-        }
-        confirm={
-          scheduleUpdate ? (pendingAt ? "Replace the update" : "Schedule update") : "Schedule"
-        }
-        current={pendingAt}
-        onSchedule={async (publishAt) => {
-          await send("schedule", { publishAt });
-        }}
+      <EditorDialogs
+        data={data}
+        asking={asking}
+        writer={writer}
+        send={send}
+        writeThrough={writeThrough}
+        shownAtPublish={shownAtPublish}
       />
     </div>
   );
