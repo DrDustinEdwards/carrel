@@ -1,0 +1,2 @@
+# The markdown round-trip fixtures are byte-exact: CRLF, a missing final newline and each marker style are the test.
+test/fixtures/markdown/* -text

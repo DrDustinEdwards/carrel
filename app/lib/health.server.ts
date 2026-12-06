@@ -297,19 +297,26 @@ async function checkServiceAccount(env: Env, fetcher: Fetch, now: Date): Promise
     return { name: "google-service-account", ok: false, detail: connection.detail };
   const { key } = connection;
   const d = drizzle(env.DB);
-  await d
-    .insert(googleKeysSeen)
-    .values({
-      privateKeyId: key.privateKeyId,
-      clientEmail: key.clientEmail,
-      firstSeenAt: now.toISOString(),
-    })
-    .onConflictDoNothing();
-  const seen = await d
-    .select({ firstSeenAt: googleKeysSeen.firstSeenAt })
-    .from(googleKeysSeen)
-    .where(eq(googleKeysSeen.privateKeyId, key.privateKeyId))
-    .get();
+  // A database error is this check's failure, not the whole run's: one rejection here would stop every check, the
+  // report and the alert, which is when they are needed.
+  let seen: { firstSeenAt: string } | undefined;
+  try {
+    await d
+      .insert(googleKeysSeen)
+      .values({
+        privateKeyId: key.privateKeyId,
+        clientEmail: key.clientEmail,
+        firstSeenAt: now.toISOString(),
+      })
+      .onConflictDoNothing();
+    seen = await d
+      .select({ firstSeenAt: googleKeysSeen.firstSeenAt })
+      .from(googleKeysSeen)
+      .where(eq(googleKeysSeen.privateKeyId, key.privateKeyId))
+      .get();
+  } catch (error) {
+    return { name: "google-service-account", ok: false, detail: errorMessage(error) };
+  }
   const days = Math.floor((now.getTime() - Date.parse(seen!.firstSeenAt)) / 86_400_000);
   const id = key.privateKeyId.slice(0, 8);
   try {
@@ -366,10 +373,15 @@ async function checkDriveFile(env: Env, fetcher: Fetch): Promise<CheckResult> {
     return { name: "google-drive-file", ok: true, detail: `Not connected: ${connection.detail}` };
   if (connection.state === "misconfigured")
     return { name: "google-drive-file", ok: false, detail: connection.detail };
-  const grants = await drizzle(env.DB)
-    .select({ personId: googleTokens.personId })
-    .from(googleTokens)
-    .all();
+  let grants: { personId: number }[];
+  try {
+    grants = await drizzle(env.DB)
+      .select({ personId: googleTokens.personId })
+      .from(googleTokens)
+      .all();
+  } catch (error) {
+    return { name: "google-drive-file", ok: false, detail: errorMessage(error) };
+  }
   if (grants.length === 0)
     return {
       name: "google-drive-file",

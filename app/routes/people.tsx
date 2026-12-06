@@ -95,19 +95,30 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ac
       }
       case "roles": {
         const removed: string[] = [];
+        let refusal: PeopleRefusal | null = null;
         for (const [key, value] of form) {
           if (!key.startsWith("role-")) continue;
           const role = String(value);
-          const change = await setProjectRole(
-            db,
-            viewer,
-            personId,
-            Number(key.slice("role-".length)),
-            isMemberRole(role) ? role : null,
-          );
-          removed.push(...change.removed);
+          try {
+            const change = await setProjectRole(
+              db,
+              viewer,
+              personId,
+              Number(key.slice("role-".length)),
+              isMemberRole(role) ? role : null,
+            );
+            removed.push(...change.removed);
+          } catch (error) {
+            if (!(error instanceof PeopleRefusal)) throw error;
+            refusal = error;
+            break;
+          }
         }
-        return { ok: true, intent: "role", access: await syncAccess(env, { removed }) };
+        // Roles applied before a refusal stay applied, so Access hears about each of them either way.
+        const access = await syncAccess(env, { removed });
+        return refusal
+          ? { ok: false, intent: "role", message: refusal.message }
+          : { ok: true, intent: "role", access };
       }
       case "disable":
       case "enable": {

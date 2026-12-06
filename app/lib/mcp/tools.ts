@@ -1524,12 +1524,21 @@ export async function runTool(
   } catch (error) {
     let message: string;
     if (error instanceof AiRefusal || error instanceof TranscriptRefusal) message = error.message;
-    else if (error instanceof Response)
+    else if (error instanceof Response) {
+      // A refusal says why in its own words (a room that must be opened first is a 409, not a missing permission).
+      const said = (
+        await error
+          .clone()
+          .text()
+          .catch(() => "")
+      ).trim();
       message =
         error.status === 404
           ? "Not found, or not shared with this person."
-          : "Forbidden: this person's role does not allow that.";
-    else if (error instanceof SiteNotConnected || error instanceof GoogleNotConnected)
+          : error.status === 403 || !said
+            ? "Forbidden: this person's role does not allow that."
+            : said;
+    } else if (error instanceof SiteNotConnected || error instanceof GoogleNotConnected)
       message = `${error instanceof SiteNotConnected ? "The site" : "Google"} is not connected: ${error.detail}`;
     else if (error instanceof SiteApiError && error.body)
       message = `The site refused: ${error.body.message}`;

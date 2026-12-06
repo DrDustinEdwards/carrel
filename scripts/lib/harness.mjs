@@ -416,7 +416,11 @@ export const SCREENS = [
     path: `/p/${SITE}/e/${REFRESH}/history?compare=ai&ai=2`,
     wait: ".cap-patch",
   },
-  { name: "history-problem", viewer: "owner", path: `/p/${SITE}/e/${REFRESH}/history?v=nope` },
+  {
+    name: "history-problem",
+    viewer: "owner",
+    path: `/p/${SITE}/e/${REFRESH}/history?version=nope`,
+  },
   {
     name: "site-select",
     viewer: "owner",

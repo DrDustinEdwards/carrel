@@ -9,6 +9,8 @@ export default defineConfig({
     "drizzle/",
     // Written by the mutation report (devkit-mutation-report --json), byte for byte.
     "docs/research/kill-matrix.json",
+    // The round-trip corpus: CRLF, a missing final newline and each marker style are the test, byte for byte.
+    "test/fixtures/markdown/",
     // Deploy configs stay as committed.
     "wrangler.jsonc",
   ],

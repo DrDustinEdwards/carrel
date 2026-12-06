@@ -16,6 +16,7 @@ import {
 import { SiteApiError } from "@dustinedwards/site-api/client";
 import { bareType, CROPPABLE } from "capsomer/behavior/media";
 import { chunked, rowsPerInsert } from "@dustinedwards/site-runtime/d1";
+import { timedFetch } from "@dustinedwards/site-runtime/http";
 import { drizzle } from "drizzle-orm/d1";
 
 import { changes } from "~/db/schema";
@@ -102,7 +103,7 @@ async function mediaSourceFor(env: Env, viewer: Viewer, slug: string, fetcher?: 
 export async function mediaBytes(
   source: ContentSource,
   id: string,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = timedFetch,
 ): Promise<{ bytes: ArrayBuffer; type: string } | null> {
   const { capabilities } = await source.client.meta();
   const limit = capabilities.mediaUpload?.maxBytes ?? 0;
@@ -112,6 +113,8 @@ export async function mediaBytes(
   const src = absoluteUrl(source.site.origin, detail.url);
   const response = await fetcher(src);
   if (!response.ok) return null;
+  // The declared size is checked before the body is read, so a site that lies about it costs a header, not the file.
+  if (Number(response.headers.get("content-length") ?? 0) > limit) return null;
   const bytes = await response.arrayBuffer();
   return bytes.byteLength > limit ? null : { bytes, type: bareType(detail.contentType) };
 }
