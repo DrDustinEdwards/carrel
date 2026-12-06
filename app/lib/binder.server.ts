@@ -25,6 +25,8 @@ export type ReorderResult =
 const PATH_COLUMNS = [
   ["book_files", "path"],
   ["findings", "path"],
+  // A person's working draft is refused above before the commit; one saved after that check, while Git is moving, follows its file.
+  ["drafts", "item_id"],
   ["item_drafts", "item_id"],
   ["untyped_words", "path"],
   ["comments", "item_id"],

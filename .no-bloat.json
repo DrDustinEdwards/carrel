@@ -4,7 +4,7 @@
     "jscpd": "jscpd@5.4.0"
   },
   "baseline": {
-    "measured_at": "6012ab8",
+    "measured_at": "c99d44d",
     "knip": {},
     "jscpd": {
       "clones": 30,
@@ -30,16 +30,16 @@
       "app/lib/social/queue.server.ts": 621,
       "app/routes/editor.tsx": 513,
       "test/google.ts": 913,
-      "www/build.mjs": 580
+      "www/build.mjs": 573
     },
     "tests": {
       "files": 55,
-      "cases": 494
+      "cases": 495
     },
     "comments": {
-      "lines": 3940,
-      "code": 49409,
-      "percentage": 7.39
+      "lines": 3949,
+      "code": 49439,
+      "percentage": 7.4
     }
   }
 }
