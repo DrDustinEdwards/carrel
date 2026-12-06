@@ -136,7 +136,7 @@ export async function action({
         message: `${detail} Nothing was moved.`,
       },
     };
-  return { result: await reorderBook(env.DB, repo, project, viewer, desired) };
+  return { result: await reorderBook(env, repo, project, viewer, desired) };
 }
 
 type Card = Route.ComponentProps["loaderData"]["chapters"][number]["cards"][number];

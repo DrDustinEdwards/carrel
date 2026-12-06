@@ -13,7 +13,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { googleTokens, manuscripts, sentDocs } from "~/db/schema";
 import { AiRefusal } from "~/lib/ai.server";
 import { autosave, readDoc, readDraft } from "~/lib/content.server";
-import { hasRoom, replaceRoom } from "~/lib/rooms.server";
+import { hasRoom, replaceRoom, roomText, roomWork } from "~/lib/rooms.server";
 import { requireCan, requireOwner, type Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";
 
@@ -397,8 +397,12 @@ export async function sendToDocs(
 ) {
   requireSend(project);
   const draft = await readDraft(env.DB, project, viewer, itemId);
-  const doc = draft ? null : await readDoc(env, project, itemId, fetcher);
-  const source = draft?.source ?? doc?.source;
+  // A file open for live editing keeps its working copy in its room, which is newer than the site's text.
+  const room = (await hasRoom(env.DB, project.id, itemId))
+    ? await roomText(env, project, itemId)
+    : null;
+  const doc = draft || room?.markdown ? null : await readDoc(env, project, itemId, fetcher);
+  const source = draft?.source ?? (room?.markdown || undefined) ?? doc?.source;
   if (source === undefined) return { ok: false as const, message: "There is nothing to send yet." };
   const { frontmatter, body } = splitFrontmatter(source);
   const title = /^title:\s*"?(.*?)"?\s*$/m.exec(frontmatter)?.[1] || doc?.title || itemId;
@@ -466,6 +470,13 @@ export async function importFromDocs(
         "This post has changes nobody has saved. Save them to the site or discard them first; an import never replaces unsaved work.",
     };
   }
+  const work = await roomWork(env, project, itemId);
+  if (work.unsaved || work.suggestions > 0)
+    return {
+      ok: false as const,
+      message:
+        "This post has changes or open suggestions in its shared working copy. Save them to the site, or settle the suggestions, first; an import never replaces unsaved work.",
+    };
   const token = await userAccessToken(env, viewer.id, fetcher);
   const res = await fetcher(
     `${DRIVE}/${encodeURIComponent(sent.docId)}/export?mimeType=text%2Fmarkdown`,

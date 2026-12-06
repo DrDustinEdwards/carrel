@@ -153,7 +153,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     return {
       refreshed: null,
       error: null,
-      reorder: await reorderBook(env.DB, repo, project, getViewer(context), order),
+      reorder: await reorderBook(env, repo, project, getViewer(context), order),
     };
   }
 

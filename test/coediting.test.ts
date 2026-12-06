@@ -22,7 +22,7 @@ import {
   suggestionPlugins,
 } from "capsomer/behavior/collab-editor";
 import type { RoomViewer, ServerMessage } from "@dustinedwards/site-runtime/doc-room";
-import { mergeRoom, openRoom, saveRoom } from "~/lib/rooms.server";
+import { mergeRoom, openRoom, roomWork, saveRoom } from "~/lib/rooms.server";
 import { ROLE_RECHECK_MS } from "../workers/doc-room";
 
 import { addPerson, addProject, resetDb, share, testEnv } from "./env";
@@ -250,6 +250,37 @@ describe("a room", () => {
         .bind(itemId)
         .first("n"),
     ).toBe(0);
+  });
+});
+
+describe("what a room holds that nobody saved", () => {
+  it("PLANT: counts unsaved text and open suggestions, and nothing for a file no one opened", async () => {
+    expect(await roomWork(testEnv, project("owner"), item())).toEqual({
+      unsaved: false,
+      suggestions: 0,
+    });
+    const itemId = await catRoom();
+    expect(await roomWork(testEnv, project("owner"), itemId)).toEqual({
+      unsaved: false,
+      suggestions: 0,
+    });
+
+    const theirs = await join(projectId, itemId, as(ids.reader, "reader", "reader", "suggest"));
+    suggestAtEnd(theirs.doc, ids.reader, " On the mat.");
+    await theirs.flush();
+    expect(await roomWork(testEnv, project("owner"), itemId)).toEqual({
+      unsaved: false,
+      suggestions: 1,
+    });
+
+    const owners = await join(projectId, itemId, as(ids.owner, "owner", "owner", "edit"));
+    edit(owners.doc, typeAtEnd(" Purring."));
+    await owners.flush();
+    expect(await roomWork(testEnv, project("owner"), itemId)).toEqual({
+      unsaved: true,
+      suggestions: 1,
+    });
+    for (const c of [theirs, owners]) c.close();
   });
 });
 

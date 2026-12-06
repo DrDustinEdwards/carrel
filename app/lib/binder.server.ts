@@ -12,6 +12,7 @@ import { bookFiles, bookMoves } from "~/db/schema";
 import { listFiles, recheck, type BookProject } from "~/lib/books.server";
 import { GitConflict, type NovelsRepo } from "~/lib/novels/repo.server";
 import { requireCan, type Viewer } from "~/lib/people.server";
+import { roomWork } from "~/lib/rooms.server";
 import { planRenames, type ChapterOrder, type Rename } from "~/lib/writing/binder";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { logEvent } from "@dustinedwards/site-runtime/log";
@@ -32,13 +33,14 @@ const PATH_COLUMNS = [
 ] as const;
 
 export async function reorderBook(
-  db: D1Database,
+  env: Pick<Env, "DB" | "DOC_ROOM">,
   repo: NovelsRepo,
   project: BookProject,
   viewer: Viewer,
   desired: ChapterOrder[],
 ): Promise<ReorderResult> {
   requireCan(project, "edit");
+  const db = env.DB;
   const files = await listFiles(db, project);
   const plan = planRenames(
     files.map((f) => f.path),
@@ -60,6 +62,18 @@ export async function reorderBook(
       .bind(project.id, JSON.stringify(froms))
       .all<{ path: string }>()
   ).results;
+  // A file's open suggestions live only in its room, under the room's name (its path): a move would
+  // leave them behind, so the move waits until they are accepted or rejected.
+  const roomed = (
+    await db
+      .prepare(
+        "SELECT item_id AS path FROM rooms WHERE project_id = ?1 AND item_id IN (SELECT value FROM json_each(?2))",
+      )
+      .bind(project.id, JSON.stringify(froms))
+      .all<{ path: string }>()
+  ).results;
+  for (const { path } of roomed)
+    if ((await roomWork(env, project, path)).suggestions > 0) held.push({ path });
   if (held.length > 0) {
     const paths = [...new Set(held.map((h) => h.path))].sort();
     return {

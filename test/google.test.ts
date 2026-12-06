@@ -27,6 +27,7 @@ import {
   ServiceAccountRefused,
 } from "~/lib/google/service-account.server";
 import { autosave, readDraft } from "~/lib/content.server";
+import { openRoom, replaceRoom } from "~/lib/rooms.server";
 import { runHealth } from "~/lib/health.server";
 import { requireSiteProject } from "~/lib/projects.server";
 
@@ -512,6 +513,29 @@ describe("Send to Docs and Import", () => {
     expect((await readDraft(testEnv.DB, project, owner, "post-one"))?.source).toBe(
       "My unsaved words.",
     );
+  });
+
+  it("PLANT: an import never replaces unsaved text in the shared working copy, and a send takes that text", async () => {
+    const { owner, project } = await seeded();
+    const site = "---\ntitle: Post one\n---\nThe body, with *emphasis*.\n";
+    await openRoom(env, project, owner, "post-one", {
+      dialect: "site",
+      current: { source: site, version: "v1" },
+    });
+    await sendToDocs(env, project, owner, "post-one", both());
+    await replaceRoom(env, project, owner, "post-one", {
+      markdown: "---\ntitle: Post one\n---\nTyped in the room.\n",
+      version: "v1",
+      unsaved: true,
+    });
+    google.state.docEdits.set("doc1", "From the Doc.\n");
+    expect(await importFromDocs(env, project, owner, "post-one", both())).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("an import never replaces unsaved work"),
+    });
+    // A second send carries what the room holds, not the site's older text.
+    await sendToDocs(env, project, owner, "post-one", both());
+    expect([...google.docs.values()].map((d) => d.content)).toContain("Typed in the room.\n");
   });
 
   it("PLANT: an Editor cannot send outside Carrel", async () => {

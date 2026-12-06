@@ -20,6 +20,7 @@ import { drizzle } from "drizzle-orm/d1";
 
 import { changes, previewLinkRecords } from "~/db/schema";
 import { readDraft } from "~/lib/content.server";
+import { roomWork } from "~/lib/rooms.server";
 import { indexDoc, refreshIndex, removeFromIndex } from "~/lib/index.server";
 import type { Viewer } from "~/lib/people.server";
 import { answer, kitBase } from "~/lib/kit.server";
@@ -124,7 +125,8 @@ export function postsSource(
     // A tag change or a rename writes the site's copy, and the person's unsaved one would then be stale or stranded.
     async hold(intent, id) {
       if (intent !== "tag-add" && intent !== "tag-remove" && intent !== "rename") return null;
-      return (await readDraft(env.DB, project, viewer, id))
+      const work = await roomWork(env, project, id);
+      return (await readDraft(env.DB, project, viewer, id)) || work.unsaved || work.suggestions > 0
         ? `This post has changes in Carrel nobody has saved. Open it and ${intent === "rename" ? "save or discard them before renaming it" : "change the tags there"}, so they are not lost.`
         : null;
     },
