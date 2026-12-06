@@ -2,8 +2,8 @@
 // disable or re-enable them. Every change goes through here, with the Owner check inside each
 // function, so the page and any later tool meet the same rule.
 //
-// Carrel's rows decide what a person may do once they are in. Getting in is Cloudflare Access, which
-// Carrel does not manage: each email is allowed there by hand (the People page says where).
+// Carrel's rows are the one allow list: Cloudflare Access only proves who is asking, and the gate refuses anyone
+// without an active row here (docs/coauthors.md), so none of these changes touches Access.
 
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { isEmail } from "@dustinedwards/site-runtime/email";

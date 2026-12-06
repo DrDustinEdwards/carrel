@@ -1,27 +1,26 @@
 # Coauthor accounts
 
-A coauthor is a person with a role on one project (Dustin's ruling of 2026-10-10, point 2b). The Owner shares a project from its own page (the **Share** panel on a site's or a book's page) or from **People**. Carrel decides what a coauthor may do; Cloudflare Access decides whether they reach Desk at all.
+A coauthor is a person with a role on one project (Dustin's ruling of 2026-10-10, point 2b). The Owner shares a project from its own page (the **Share** panel on a site's or a book's page) or from **People**.
 
-Carrel does not manage Access. Capsid's `/ops/access-sync` route and its `CF_ACCESS_SYNC_TOKEN` were removed on 2026-10-31 with no replacement, so Carrel's own sync (and the sync status on **People**) is gone. A person is allowed through Access by hand, in the `carrel-people` rule group; **People** and the Share panel say so after an add.
+**One list.** People is the allow list. Cloudflare Access only proves who is asking: it admits everyone who signs in with a one-time PIN, and the gate (`workers/gate.ts`) then refuses anyone without an active row in People (`unknown-person`, or a disabled person), and the AI door (`app/lib/mcp/door.ts`) does the same. What a person may do is their role on each project. So adding, changing or disabling a person is one change, in Carrel, and it takes effect on their next request. No Access list is kept, and no Cloudflare write token exists: Capsid's `/ops/access-sync` was removed on 2026-10-31 (it had never been called).
 
-The people to allow are every active person with a role on at least one project. Leave out AI agents (they use a key at the AI door), reviewers (the AI door only) and the Owner, whom Desk's own policy admits directly, so no change here can lock Dustin out.
+Tests: `test/access.test.ts` shows a valid Access token for an email Carrel does not know, and for a disabled person, is a bare 403; `test/door.test.ts` shows a disabled person is refused at the AI door.
 
-## One-time setup
+The Owner and co-owners (`ADMIN_EMAIL`, `CO_OWNER_EMAILS`) are let in without a row, and AI agents and reviewers never come through Access (agents use a key at the AI door; a reviewer is refused at Desk).
 
-Do these in order. Each step says who does it and where.
+## One-time setup (Dustin, in the Cloudflare dashboard)
 
-1. **Dustin: create the rule group.** In the Cloudflare dashboard, go to **Zero Trust** > **Access controls** > **Policies**, select the **Rule groups** tab, then **Add a group**, named exactly `carrel-people`. Give it an **Include** rule with the **Emails** selector for each coauthor's address.
+1. **One-time PIN.** At **Zero Trust** > **Integrations** > **Identity providers**, make sure **One-time PIN** is on, so a coauthor with no Cloudflare account can sign in with a code Access emails them.
 
-2. **Dustin: let the group into Desk.** Desk (desk.dustinedwards.info) is guarded by the hostname Access application `carrel-desk-login` (docs/coediting.md, "Desk's Access"). Its policy `carrel-admin` also guards the AI door's login (`carrel-mcp-login`), so do not add the group there. Instead, open `carrel-desk-login` with **Configure**, go to **Policies**, select **Create new policy** named `carrel-people` with Action **Allow** and an **Include** rule with the **Rule group** selector and the value `carrel-people`, then **Save**. The application keeps `carrel-admin` beside it, so you still get in.
+2. **Desk.** Desk (desk.dustinedwards.info) is guarded by the hostname Access application `carrel-desk-login` (docs/coediting.md, "Desk's Access"). Open it with **Configure** > **Policies** and make its people policy **Allow** with an **Include** rule of **Everyone** (keep `carrel-admin` beside it, so you still get in). Remove the `carrel-people` policy and rule group if they exist.
 
-3. **Dustin, if it is not on yet: one-time PIN.** A coauthor with no Cloudflare account signs in with a code Access emails them. Turn it on at **Zero Trust** > **Integrations** > **Identity providers** > **Add new identity provider** > **One-time PIN**.
+3. **The AI door.** The Access for SaaS application **Carrel AI Door** has the policy `Carrel people`. Give it the same **Allow**, **Include** **Everyone** rule. The door already checks that the signer is an active person in Carrel and only lets them do what their role allows.
 
-Then, for each new coauthor, add their email to the `carrel-people` group's Emails rule; remove it when they are disabled or lose their last role.
+Do not put a Bypass policy on either application. The daily access drift check (`site-runtime-access-drift --roster-gated`, through devkit's `access-drift.yml` with `roster-gated: true`) fails on a Bypass policy, on a rule that is neither a list nor Everyone, and on an application with no Everyone Allow policy, so a setup that has not been done reads red.
 
 ## What stays by hand
 
-- The AI door (carrel-mcp.dustinedwards.info) has its own Access for SaaS application and its own policy, `Carrel people`. Carrel does not touch it, so a coauthor who will use Carrel from Claude is still added to that policy by hand (People says so). Adding `carrel-people` to that policy too would let every coauthor reach the AI door. That needs Dustin's ruling first.
-- Reviewers and AI agents are never added to `carrel-people`.
+Nothing per person. Reviewers and AI agents are added in People like anyone else and are refused at Desk by their row, not by Access.
 
 ## Where the dashboard paths come from
 
