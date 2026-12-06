@@ -85,7 +85,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ac
       case "role": {
         const role = String(form.get("role") ?? "");
         const change = await setProjectRole(
-          db,
+          env,
           viewer,
           personId,
           Number(form.get("project")),
@@ -101,7 +101,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ac
           const role = String(value);
           try {
             const change = await setProjectRole(
-              db,
+              env,
               viewer,
               personId,
               Number(key.slice("role-".length)),
@@ -122,7 +122,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ac
       }
       case "disable":
       case "enable": {
-        const change = await setDisabled(db, viewer, personId, intent === "disable");
+        const change = await setDisabled(env, viewer, personId, intent === "disable");
         return { ok: true, intent, access: await syncAccess(env, change) };
       }
       // Retry: the same whole list again, after Cloudflare or the setup is fixed.

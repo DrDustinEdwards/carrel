@@ -229,13 +229,28 @@ describe("PLANT: the Owner's own row", () => {
     ).rejects.toThrow(/UNIQUE/);
   });
 
+  it("refuses to disable a co-owner or give them a project role: the roster decides, so the row would only split the two doors", async () => {
+    const owner = await viewerFor("owner@test.invalid");
+    const roster = { ...testEnv, CO_OWNER_EMAILS: "stranger@test.invalid" };
+    const id = await personId("stranger@test.invalid");
+    const before = await snapshot();
+    await expect(setDisabled(roster, owner, id, true)).rejects.toThrow(/CO_OWNER_EMAILS/);
+    await expect(setProjectRole(roster, owner, id, projectId, "reader")).rejects.toThrow(
+      /CO_OWNER_EMAILS/,
+    );
+    expect(await snapshot()).toBe(before);
+    // Without the roster entry the same person can be disabled.
+    await setDisabled(testEnv, owner, id, true);
+    expect(await snapshot()).not.toBe(before);
+  });
+
   it("refuses the Owner disabling themself, and changing the Owner's role, and nothing changes", async () => {
     const owner = await viewerFor("owner@test.invalid");
     const before = await snapshot();
-    await expect(setDisabled(testEnv.DB, owner, owner.id, true)).rejects.toThrow(
+    await expect(setDisabled(testEnv, owner, owner.id, true)).rejects.toThrow(
       "The Owner cannot be disabled.",
     );
-    await expect(setProjectRole(testEnv.DB, owner, owner.id, projectId, "reader")).rejects.toThrow(
+    await expect(setProjectRole(testEnv, owner, owner.id, projectId, "reader")).rejects.toThrow(
       /Owner's role cannot be changed/,
     );
     const answer = await peopleAction({
@@ -256,13 +271,13 @@ describe("PLANT: a reviewer given the Editor role", () => {
   it("is refused (reviewers read and flag only), and nothing changes; Reader is allowed", async () => {
     const owner = await viewerFor("owner@test.invalid");
     const reviewer = await personId("reviewer@test.invalid");
-    await setProjectRole(testEnv.DB, owner, reviewer, projectId, null);
+    await setProjectRole(testEnv, owner, reviewer, projectId, null);
     const before = await snapshot();
-    await expect(setProjectRole(testEnv.DB, owner, reviewer, projectId, "editor")).rejects.toThrow(
+    await expect(setProjectRole(testEnv, owner, reviewer, projectId, "editor")).rejects.toThrow(
       /Reviewers read and flag only/,
     );
     expect(await snapshot()).toBe(before);
-    await setProjectRole(testEnv.DB, owner, reviewer, projectId, "reader");
+    await setProjectRole(testEnv, owner, reviewer, projectId, "reader");
     expect(
       await testEnv.DB.prepare("SELECT role FROM project_members WHERE person_id = ?")
         .bind(reviewer)

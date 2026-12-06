@@ -317,6 +317,39 @@ describe("the primary path: a draft stored ahead", () => {
     expect(await draftSocialPost(testEnv.DB, draft)).toMatchObject({ ok: false });
   });
 
+  it("a Reject cannot land on a post a send has claimed, and a claim whose send died is failed, not sent twice", async () => {
+    await account("example-bluesky");
+    const world = fakeWorld();
+    await draftSocialPost(testEnv.DB, {
+      accountKey: "example-bluesky",
+      projectId,
+      itemId: "post-one",
+      text: `New post: Spring update. ${PIECE.url}`,
+      createdBy: "Claude 1.0",
+    });
+    await recordPublication(testEnv.DB, projectId, PIECE, NOW);
+    await processSocial(env, { fetcher: world.fetch, now: NOW, draftNow: true });
+    const [queued] = await posts();
+    expect(queued).toMatchObject({ status: "queued", sentAt: null });
+    // A send claims it (sent_at set) and its Worker dies before the platform answers.
+    await testEnv.DB.prepare("UPDATE social_posts SET sent_at = ? WHERE id = ?")
+      .bind(NOW.toISOString(), queued!.id)
+      .run();
+    expect(
+      await decidePost(testEnv.DB, await owner(), queued!.id, { action: "reject" }),
+    ).toMatchObject({
+      ok: false,
+    });
+    expect((await posts())[0]).toMatchObject({ status: "queued" });
+    // A fresh claim is left alone; one past fifteen minutes is failed and never posted again.
+    await processSocial(env, { fetcher: world.fetch, now: later(5 * 60_000) });
+    expect((await posts())[0]).toMatchObject({ status: "queued" });
+    await processSocial(env, { fetcher: world.fetch, now: later(20 * 60_000) });
+    expect((await posts())[0]).toMatchObject({ status: "failed" });
+    expect((await posts())[0]!.error).toMatch(/Interrupted while sending/);
+    expect(world.sent.filter((s) => s.url.endsWith("createRecord"))).toHaveLength(0);
+  });
+
   it("PLANT: a post failing the lint is held, and goes only once edited and approved", async () => {
     const id = await account("example-bluesky");
     const world = fakeWorld();

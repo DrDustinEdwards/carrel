@@ -13,6 +13,7 @@
 import { inList } from "@dustinedwards/site-runtime/d1";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import type { SQL } from "drizzle-orm";
 
 import { socialAccounts, socialEvents, socialPosts, socialRoutineRuns } from "~/db/schema";
 import { requireOwner, type Viewer } from "~/lib/people.server";
@@ -625,7 +626,22 @@ export async function decidePost(
     case "reject":
       if (!open && post.status !== "queued")
         return { ok: false as const, error: "Only a post that has not gone out can be rejected." };
-      await updatePost(db, id, { status: "rejected", approvedBy: viewer.id });
+      // Only a post no send has claimed (a claimed one has sent_at set): a send that began since the read above has the
+      // last word, so a reject cannot land after it and be written over by "sent".
+      if (
+        !(
+          await updatePost(
+            db,
+            id,
+            { status: "rejected", approvedBy: viewer.id },
+            and(
+              inArray(socialPosts.status, ["held", "awaiting", "queued"]),
+              isNull(socialPosts.sentAt),
+            ),
+          ).run()
+        ).meta.changes
+      )
+        return { ok: false as const, error: "That post is already being sent or has gone out." };
       return { ok: true as const };
     case "by-hand":
       // The personal account's free path: Dustin copies the text and posts it himself.
@@ -667,7 +683,13 @@ export const updatePost = (
   db: D1Database,
   id: number,
   set: Partial<typeof socialPosts.$inferInsert>,
-) => drizzle(db).update(socialPosts).set(set).where(eq(socialPosts.id, id));
+  /** A condition the row must still meet: a change made from an older read must not overwrite a newer one. */
+  also?: SQL,
+) =>
+  drizzle(db)
+    .update(socialPosts)
+    .set(set)
+    .where(also ? and(eq(socialPosts.id, id), also) : eq(socialPosts.id, id));
 
 export async function socialOverview(db: D1Database, viewer: Viewer) {
   requireOwner(viewer);

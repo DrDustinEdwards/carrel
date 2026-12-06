@@ -58,11 +58,7 @@ describe("syncAccess", () => {
   it("sends someone whose last role was removed as removed, and keeps anyone still on the list out of removed", async () => {
     const owner = await viewerFor("owner@test.invalid");
     const { fetcher, sent } = capture();
-    await syncAccess(
-      env,
-      await setProjectRole(testEnv.DB, owner, wifeId, projectId, null),
-      fetcher,
-    );
+    await syncAccess(env, await setProjectRole(testEnv, owner, wifeId, projectId, null), fetcher);
     expect(sent()).toEqual({
       namespace: "carrel",
       members: ["coauthor@test.invalid"],

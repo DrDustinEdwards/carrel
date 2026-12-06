@@ -359,7 +359,7 @@ describe("adding an agent in People", () => {
     const owner = await viewerFor("owner@test.invalid");
     await addAgent(testEnv.DB, owner, { name: "fresh" });
     const fresh = (await viewerFor("agent:fresh")).id;
-    await setProjectRole(testEnv.DB, owner, fresh, projectId, "editor");
+    await setProjectRole(testEnv, owner, fresh, projectId, "editor");
     const { people } = await listPeople(testEnv.DB, owner);
     expect(people.find((p) => p.email === "agent:fresh")!.roles).toEqual([
       { projectId, role: "editor" },
