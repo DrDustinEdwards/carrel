@@ -331,8 +331,17 @@ export default function People({ loaderData, actionData }: Route.ComponentProps)
             </p>
           </div>
         </Alert>
+      ) : actionData?.ok && actionData.intent === "disable" ? (
+        <Alert tone="warn" title="Disabled. Carrel refuses them now.">
+          Also remove their email from the <code>carrel-people</code> rule group in Cloudflare
+          Access (Zero Trust &gt; Access controls &gt; Policies &gt; Rule groups), or they can still
+          get past Desk&apos;s sign-in. Carrel no longer does this for you.
+        </Alert>
       ) : actionData?.ok && actionData.intent === "role" ? (
-        <Banner tone="ok">Saved.</Banner>
+        <Banner tone="ok">
+          Saved. If this left them with no role on any project, also remove their email from the{" "}
+          <code>carrel-people</code> rule group in Cloudflare Access.
+        </Banner>
       ) : null}
 
       <Panel
