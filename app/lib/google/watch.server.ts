@@ -8,6 +8,7 @@
 // back on every notice; a burst of edits refreshes the index once a minute at most.
 
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -34,7 +35,13 @@ export async function keepWatching(
   now = new Date(),
 ): Promise<"watching" | "renewed"> {
   const d = drizzle(env.DB);
-  const old = await d.select().from(driveWatch).get();
+  let old = await d.select().from(driveWatch).get();
+  // The channel opened before migration 0052 holds its token as text: keep its hash and blank the text.
+  if (old?.token && !old.tokenHash) {
+    const tokenHash = await sha256Hex(old.token);
+    await d.update(driveWatch).set({ tokenHash, token: "" }).where(eq(driveWatch.id, old.id));
+    old = { ...old, tokenHash, token: "" };
+  }
   if (old && Date.parse(old.expiresAt) - now.getTime() > RENEW_MS) return "watching";
   const sa = saClient(env, fetcher);
   const start = await sa.request("GET", `${CHANGES}/startPageToken?supportsAllDrives=true`);
@@ -59,9 +66,13 @@ export async function keepWatching(
   // One batch, so a failure between the two cannot leave the new channel open with no row to match its notices.
   await d.batch([
     d.delete(driveWatch),
-    d
-      .insert(driveWatch)
-      .values({ id, resourceId: channel.resourceId, token, expiresAt: expiresAt.toISOString() }),
+    d.insert(driveWatch).values({
+      id,
+      resourceId: channel.resourceId,
+      token: "",
+      tokenHash: await sha256Hex(token),
+      expiresAt: expiresAt.toISOString(),
+    }),
   ]);
   if (old) {
     // A channel left open only sends notices this endpoint now refuses, so a failed stop is logged, not thrown.
@@ -87,10 +98,13 @@ export async function driveNotice(
   if (request.method !== "POST") return new Response("POST only.", { status: 405 });
   const d = drizzle(env.DB);
   const channel = await d.select().from(driveWatch).get();
+  // Only the hash is kept; a row from before migration 0052 still has the text, which is hashed here the same way.
+  const expected = channel?.tokenHash || (channel?.token ? await sha256Hex(channel.token) : "");
+  const presented = await sha256Hex(request.headers.get("X-Goog-Channel-Token") ?? "");
   const ok =
     channel &&
     (await safeEqual(request.headers.get("X-Goog-Channel-ID") ?? "", channel.id)) &&
-    (await safeEqual(request.headers.get("X-Goog-Channel-Token") ?? "", channel.token));
+    (await safeEqual(presented, expected));
   if (!ok) return new Response("Not found", { status: 404 });
   const last = channel.refreshedAt ? Date.parse(channel.refreshedAt) : 0;
   if (
