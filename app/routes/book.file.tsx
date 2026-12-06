@@ -31,7 +31,7 @@ import { countProseWords, titleFromSegment } from "~/lib/novels/layout";
 import { BookFileDialogs, type Ask } from "~/components/writing/book-file-dialogs";
 import { FileChecksTab, GoogleDocPanel } from "~/components/writing/book-file-panels";
 import { loadBookFile } from "~/lib/book-file/page.server";
-import { runBookFileAction, type ActionResult } from "~/lib/book-file/page-actions.server";
+import type { ActionResult } from "./book.file.action";
 
 import type { Route } from "./+types/book.file";
 import { plural } from "@drdustinedwards/site-helpers/text";
@@ -43,9 +43,7 @@ export function loader(args: Route.LoaderArgs): ReturnType<typeof loadBookFile> 
   return loadBookFile(args);
 }
 
-export function action(args: Route.ActionArgs): Promise<ActionResult> {
-  return runBookFileAction(args);
-}
+export { action } from "./book.file.action";
 
 export function meta({ loaderData: data }: Route.MetaArgs) {
   return [

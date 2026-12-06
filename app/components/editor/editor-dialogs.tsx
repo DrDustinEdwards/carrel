@@ -12,7 +12,7 @@ import { ScheduleDialog } from "capsomer/react/schedule-dialog";
 import { DraftConfirms } from "~/components/draft-confirms";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-import type { ActionResult } from "~/lib/editor/page-actions.server";
+import type { ActionResult } from "~/routes/editor.action";
 import type { EditorData } from "~/lib/editor/page.server";
 import { kindNoun } from "~/lib/kind-words";
 

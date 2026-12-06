@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 
 import { ConfirmDialog, type useConfirmAction } from "capsomer/react/confirm-dialog";
 import { DraftConfirms } from "~/components/draft-confirms";
-import type { ActionResult } from "~/lib/book-file/page-actions.server";
+import type { ActionResult } from "~/routes/book.file.action";
 import type { BookFileData } from "~/lib/book-file/page.server";
 
 export type Ask = {

@@ -1,5 +1,6 @@
-// The book file page's action: save, discard, check, flags, AI drafts, and the Google Doc bring-in and send. The loader is page.server.ts.
+// The book file page's action: each button's intent is a branch of one switch. The route file re-exports it; the loader is in lib.
 
+import type { Route } from "./+types/book.file";
 import {
   bookRepo,
   checkDraft,
@@ -21,7 +22,6 @@ import { addUntyped, clearUntyped, untypedField } from "~/lib/writing.server";
 import { confirmationRequired, confirmationSatisfied } from "@dustinedwards/site-runtime/confirm";
 import { readForm } from "~/lib/form.server";
 import { normalizeNewlines } from "@drdustinedwards/site-helpers/text";
-import type { RouterContextProvider } from "react-router";
 
 function refusalOf(error: unknown): string {
   if (error instanceof AiRefusal || error instanceof ServiceAccountRefused) return error.message;
@@ -45,15 +45,11 @@ export type ActionResult =
       refused?: string;
     };
 
-export async function runBookFileAction({
+export async function action({
   params,
   request,
   context,
-}: {
-  params: { project?: string; "*"?: string };
-  request: Request;
-  context: Readonly<RouterContextProvider>;
-}): Promise<ActionResult> {
+}: Route.ActionArgs): Promise<ActionResult> {
   const env = getEnv(context);
   const viewer = getViewer(context);
   const { project, path } = await requireBookFile(env.DB, viewer, params, "read");

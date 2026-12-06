@@ -50,7 +50,7 @@ import { ChecksTab, SearchTab } from "~/components/editor/inspector-tabs";
 import { EditorDialogs, type Ask } from "~/components/editor/editor-dialogs";
 import { useEditorChecks } from "~/components/editor/use-checks";
 import { loadEditor } from "~/lib/editor/page.server";
-import { runEditorAction, type ActionResult } from "~/lib/editor/page-actions.server";
+import type { ActionResult } from "./editor.action";
 
 import type { Route } from "./+types/editor";
 import "capsomer/editor-workspace.css";
@@ -61,9 +61,7 @@ export function loader(args: Route.LoaderArgs): ReturnType<typeof loadEditor> {
   return loadEditor(args);
 }
 
-export function action(args: Route.ActionArgs): Promise<ActionResult> {
-  return runEditorAction(args);
-}
+export { action } from "./editor.action";
 
 const MergePanel = lazy(() => import("~/components/editor/merge-panel"));
 

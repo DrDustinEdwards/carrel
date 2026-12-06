@@ -12,7 +12,7 @@ import { Time } from "capsomer/react/time";
 import { FlagRow } from "~/components/editor/flags-panel";
 
 import type { Ask } from "~/components/writing/book-file-dialogs";
-import type { ActionResult } from "~/lib/book-file/page-actions.server";
+import type { ActionResult } from "~/routes/book.file.action";
 import type { BookFileData } from "~/lib/book-file/page.server";
 
 export function GoogleDocPanel({

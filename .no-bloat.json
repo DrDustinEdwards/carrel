@@ -4,7 +4,7 @@
     "jscpd": "jscpd@5.4.0"
   },
   "baseline": {
-    "measured_at": "f9621e4",
+    "measured_at": "32c1a0c",
     "knip": {},
     "jscpd": {
       "clones": 31,
@@ -28,7 +28,7 @@
       "app/lib/google/book-docs.server.ts": 549,
       "app/lib/health.server.ts": 538,
       "app/lib/social/queue.server.ts": 621,
-      "app/routes/editor.tsx": 515,
+      "app/routes/editor.tsx": 513,
       "test/google.ts": 939,
       "test/harness/seed.ts": 1072,
       "www/build.mjs": 580
@@ -39,7 +39,7 @@
     },
     "comments": {
       "lines": 3910,
-      "code": 49144,
+      "code": 49132,
       "percentage": 7.37
     }
   }

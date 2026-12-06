@@ -1,5 +1,6 @@
-// The editor page's action: discard, save, schedule, publish, unpublish, merge, flags, Google Docs. The loader is page.server.ts.
+// The editor page's action: each button's intent is a branch of one switch. The route file re-exports it; the loader is in lib.
 
+import type { Route } from "./+types/editor";
 import { dismissFinding } from "~/lib/ai.server";
 import {
   discardDraft,
@@ -26,7 +27,6 @@ import {
 } from "~/lib/rooms.server";
 import { confirmationRequired, confirmationSatisfied } from "@dustinedwards/site-runtime/confirm";
 import { readForm } from "~/lib/form.server";
-import type { RouterContextProvider } from "react-router";
 import { mergeOf } from "~/lib/editor/page.server";
 
 export type ActionResult =
@@ -37,15 +37,11 @@ export type ActionResult =
   | { intent: "write"; outcome: WriteOutcome }
   | { intent: "google"; ok: boolean; message: string; url?: string; imported?: boolean };
 
-export async function runEditorAction({
+export async function action({
   params,
   request,
   context,
-}: {
-  params: { project: string; item: string };
-  request: Request;
-  context: Readonly<RouterContextProvider>;
-}): Promise<ActionResult> {
+}: Route.ActionArgs): Promise<ActionResult> {
   const env = getEnv(context);
   const viewer = getViewer(context);
   const project = await requireSiteProject(env.DB, viewer, params.project, "read");
