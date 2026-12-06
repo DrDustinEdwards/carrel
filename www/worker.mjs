@@ -19,6 +19,8 @@ const site = staticSite({
   siteName: "Carrel",
   headers: TDM_RESERVATION_HEADERS,
   preload: PAGE_PRELOADS.header,
+  // No edge rewriting of a page, which dropped its ETag: www/head.mjs holds the beacon and the search lines instead.
+  untransformedPages: true,
 });
 
 // Each page's Markdown copy (path plus .md, or Accept: text/markdown) and /llms-full.txt, written at build.
