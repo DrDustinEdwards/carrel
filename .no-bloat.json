@@ -4,7 +4,7 @@
     "jscpd": "jscpd@5.4.0"
   },
   "baseline": {
-    "measured_at": "abb286e",
+    "measured_at": "11378cd",
     "knip": {},
     "jscpd": {
       "clones": 31,
