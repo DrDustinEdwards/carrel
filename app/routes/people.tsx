@@ -1,11 +1,9 @@
 // The people page (Owner only): who is in Carrel, their role on each project as one grid of selects that save on change, and
 // adding (in dialogs), sharing and disabling. Every change goes through app/lib/people-admin.server.ts, which checks the Owner.
 //
-// Carrel decides what a person may do once they are in; Cloudflare Access decides whether they get in at all. With
-// CAPSID_AGENT_KEY set, every change to a role or to disabled is synced to Desk's Access group through Capsid
-// (access-sync.server.ts, docs/coauthors.md), and the page says whether Access is in step. Without it, after an add the page
-// says where the same email must also be allowed by hand (Zero Trust > Access controls > Policies; the Worker's own Access
-// tab offers only "Cloudflare account" and "Email domain").
+// Carrel decides what a person may do once they are in; Cloudflare Access decides whether they get in at all, and Carrel
+// does not manage it: after an add the page says where the same email must also be allowed by hand (Zero Trust > Access
+// controls > Policies; the Worker's own Access tab offers only "Cloudflare account" and "Email domain").
 
 import { useEffect } from "react";
 import { enhance } from "capsomer/behavior/field";
@@ -17,15 +15,8 @@ import { Button } from "capsomer/react/button";
 import { Check, Field } from "capsomer/react/field";
 import { RoleGrid, type RoleGridPerson, type RoleOption } from "capsomer/react/people-roles";
 import { Panel } from "capsomer/react/panel";
-import { Time } from "capsomer/react/time";
 import { PageHead } from "capsomer/react/page-head";
 
-import {
-  accessState,
-  syncAccess,
-  type AccessState,
-  type SyncOutcome,
-} from "~/lib/access-sync.server";
 import { getEnv, getViewer } from "~/lib/context";
 import {
   addAgent,
@@ -46,16 +37,11 @@ export function meta() {
 }
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const env = getEnv(context);
-  const [listed, access] = await Promise.all([
-    listPeople(env.DB, getViewer(context)),
-    accessState(env),
-  ]);
-  return { ...listed, access };
+  return listPeople(getEnv(context).DB, getViewer(context));
 }
 
 type ActionResult =
-  | { ok: true; intent: string; added?: string; agent?: string; access?: SyncOutcome }
+  | { ok: true; intent: string; added?: string; agent?: string }
   | { ok: false; intent: string; message: string };
 
 export async function action({ request, context }: Route.ActionArgs): Promise<ActionResult> {
@@ -84,51 +70,43 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ac
       }
       case "role": {
         const role = String(form.get("role") ?? "");
-        const change = await setProjectRole(
+        await setProjectRole(
           env,
           viewer,
           personId,
           Number(form.get("project")),
           isMemberRole(role) ? role : null,
         );
-        return { ok: true, intent, access: await syncAccess(env, change) };
+        return { ok: true, intent };
       }
       case "roles": {
-        const removed: string[] = [];
         let refusal: PeopleRefusal | null = null;
         for (const [key, value] of form) {
           if (!key.startsWith("role-")) continue;
           const role = String(value);
           try {
-            const change = await setProjectRole(
+            await setProjectRole(
               env,
               viewer,
               personId,
               Number(key.slice("role-".length)),
               isMemberRole(role) ? role : null,
             );
-            removed.push(...change.removed);
           } catch (error) {
             if (!(error instanceof PeopleRefusal)) throw error;
             refusal = error;
             break;
           }
         }
-        // Roles applied before a refusal stay applied, so Access hears about each of them either way.
-        const access = await syncAccess(env, { removed });
         return refusal
           ? { ok: false, intent: "role", message: refusal.message }
-          : { ok: true, intent: "role", access };
+          : { ok: true, intent: "role" };
       }
       case "disable":
       case "enable": {
-        const change = await setDisabled(env, viewer, personId, intent === "disable");
-        return { ok: true, intent, access: await syncAccess(env, change) };
+        await setDisabled(env, viewer, personId, intent === "disable");
+        return { ok: true, intent };
       }
-      // Retry: the same whole list again, after Cloudflare or the setup is fixed.
-      case "sync":
-        if (!viewer.isOwner || viewer.isReviewer) throw new Response("Not found", { status: 404 });
-        return { ok: true, intent, access: await syncAccess(env, { removed: [] }) };
       default:
         throw new Response("Bad request", { status: 400 });
     }
@@ -139,35 +117,6 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Ac
 }
 
 type Person = Route.ComponentProps["loaderData"]["people"][number];
-
-/** Whether Desk's Access group holds who Carrel says it should, from the last sync. Nothing when the sync is not set up. */
-function AccessStatus({ access, busy }: { access: AccessState; busy: boolean }) {
-  if (!access.configured) return null;
-  const last = access.last;
-  const retry = (
-    <Form method="post">
-      <Button type="submit" name="intent" value="sync" size="sm" pending={busy}>
-        {last ? "Retry" : "Sync now"}
-      </Button>
-    </Form>
-  );
-  if (last?.ok) {
-    return (
-      <Banner tone="ok" title="Cloudflare Access is in step">
-        Synced <Time at={last.syncedAt} />.
-      </Banner>
-    );
-  }
-  if (last) {
-    return (
-      <Alert tone="warn" title="Waiting for Cloudflare" action={retry}>
-        {last.refusal} Tried <Time at={last.syncedAt} />. Carrel's own roles already apply; only
-        getting past Access waits.
-      </Alert>
-    );
-  }
-  return <Banner tone="info" title="Cloudflare Access has not been synced yet" actions={retry} />;
-}
 
 type Project = Route.ComponentProps["loaderData"]["projects"][number];
 
@@ -292,7 +241,7 @@ function AddDialogs({ adding, busy }: { adding: string | null; busy: boolean }) 
 }
 
 export default function People({ loaderData, actionData }: Route.ComponentProps) {
-  const { people, projects, access } = loaderData;
+  const { people, projects } = loaderData;
   const busy = useNavigation().state !== "idle";
   const [params] = useSearchParams();
   const adding = params.get("add");
@@ -330,8 +279,6 @@ export default function People({ loaderData, actionData }: Route.ComponentProps)
         </Alert>
       ) : null}
 
-      <AccessStatus access={access} busy={busy} />
-
       {actionData?.ok && actionData.agent ? (
         <Alert tone="warn" title={`Added ${actionData.agent}. It has no key and no role yet.`}>
           <div className="app-steps">
@@ -355,8 +302,6 @@ export default function People({ loaderData, actionData }: Route.ComponentProps)
             </ol>
           </div>
         </Alert>
-      ) : actionData?.ok && actionData.added && access.configured ? (
-        <Alert tone="info">Added {actionData.added}. Share a project with them below.</Alert>
       ) : actionData?.ok && actionData.added ? (
         <Alert tone="warn" title={`Added ${actionData.added}. They cannot sign in yet.`}>
           <div className="app-steps">

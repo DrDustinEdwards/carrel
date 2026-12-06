@@ -21,15 +21,9 @@ export function SharePanel({ site }: { site: boolean }) {
           {answer.message}
         </Alert>
       ) : answer?.ok ? (
-        <Banner
-          tone={answer.access.state === "in-step" ? "ok" : "warn"}
-          title={`Shared with ${answer.email}.`}
-        >
-          {answer.access.state === "in-step"
-            ? "Cloudflare Access lets them in now."
-            : answer.access.state === "waiting"
-              ? `Waiting for Cloudflare: ${answer.access.detail} Retry on the People page.`
-              : "They cannot sign in until their email is allowed in Cloudflare Access by hand. The People page says where."}
+        <Banner tone="warn" title={`Shared with ${answer.email}.`}>
+          They cannot sign in until their email is allowed in Cloudflare Access by hand. The People
+          page says where.
         </Banner>
       ) : null}
       <fetcher.Form method="post" className="cap-stack">

@@ -2,10 +2,8 @@
 // disable or re-enable them. Every change goes through here, with the Owner check inside each
 // function, so the page and any later tool meet the same rule.
 //
-// Carrel's rows decide what a person may do once they are in. Getting in is Cloudflare Access: each
-// change below that can change who is allowed in returns an AccessChange, and the caller passes it to
-// syncAccess (access-sync.server.ts), which posts the whole allow list to Capsid. Adding a person
-// changes nothing there, since a person with no role is not on the list.
+// Carrel's rows decide what a person may do once they are in. Getting in is Cloudflare Access, which
+// Carrel does not manage: each email is allowed there by hand (the People page says where).
 
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { isEmail } from "@dustinedwards/site-runtime/email";
@@ -13,7 +11,6 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { people, projectMembers, projects } from "~/db/schema";
-import { syncAccess, type SyncOutcome } from "~/lib/access-sync.server";
 import { agentEmail, isAgentName } from "~/lib/agent-keys.server";
 import { allProjects, type Viewer } from "~/lib/people.server";
 import { isMemberRole, type MemberRole } from "~/lib/roles";
@@ -30,9 +27,6 @@ export class PeopleRefusal extends Error {
 function requireOwner(viewer: Viewer) {
   if (!viewer.isOwner || viewer.isReviewer) throw new Response("Not found", { status: 404 });
 }
-
-/** Who a change may have taken out of Access, for syncAccess to free their seats. */
-export type AccessChange = { removed: string[] };
 
 /** What a role or disable change reads: the database, and the admin roster (ADMIN_EMAIL, CO_OWNER_EMAILS) that decides who is an Owner. */
 type PeopleEnv = { DB: D1Database; ADMIN_EMAIL?: string; CO_OWNER_EMAILS?: string };
@@ -193,7 +187,7 @@ export async function setProjectRole(
   personId: number,
   projectId: number,
   role: MemberRole | null,
-): Promise<AccessChange> {
+): Promise<void> {
   requireOwner(viewer);
   const db = env.DB;
   const person = await target(db, personId);
@@ -226,8 +220,7 @@ export async function setProjectRole(
     await d
       .delete(projectMembers)
       .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.personId, personId)));
-    // Removed only if that was their last role; syncAccess keeps anyone still on the list.
-    return { removed: [person.email] };
+    return;
   }
   await d
     .insert(projectMembers)
@@ -236,10 +229,9 @@ export async function setProjectRole(
       target: [projectMembers.projectId, projectMembers.personId],
       set: { role },
     });
-  return { removed: [] };
 }
 
-type ShareResult = { email: string; added: boolean; change: AccessChange };
+type ShareResult = { email: string; added: boolean };
 
 /**
  * Shares one project with a coauthor by email, from the project's own page: someone new is added as
@@ -264,11 +256,8 @@ async function shareProject(
   const id =
     existing?.id ?? (await addPerson(db, viewer, { email, name: input.name, reviewer: false })).id;
   try {
-    return {
-      email,
-      added: !existing,
-      change: await setProjectRole(env, viewer, id, projectId, input.role),
-    };
+    await setProjectRole(env, viewer, id, projectId, input.role);
+    return { email, added: !existing };
   } catch (error) {
     // A new person the role was refused for (Author on a book) is not left behind with no role.
     if (!existing) await drizzle(db).delete(people).where(eq(people.id, id));
@@ -277,10 +266,10 @@ async function shareProject(
 }
 
 export type ShareAnswer =
-  | { ok: true; email: string; added: boolean; access: SyncOutcome }
+  | { ok: true; email: string; added: boolean }
   | { ok: false; message: string };
 
-/** The Share panel's form (app/components/share-panel.tsx), shared and then synced to Access. A refusal is answered, never thrown. */
+/** The Share panel's form (app/components/share-panel.tsx), shared. A refusal is answered, never thrown. */
 export async function shareFromForm(
   env: Env,
   viewer: Viewer,
@@ -293,12 +282,7 @@ export async function shareFromForm(
       name: String(form.get("name") ?? ""),
       role: String(form.get("role") ?? ""),
     });
-    return {
-      ok: true,
-      email: shared.email,
-      added: shared.added,
-      access: await syncAccess(env, shared.change),
-    };
+    return { ok: true, email: shared.email, added: shared.added };
   } catch (error) {
     if (error instanceof PeopleRefusal) return { ok: false, message: error.message };
     throw error;
@@ -316,7 +300,7 @@ export async function setDisabled(
   personId: number,
   disabled: boolean,
   now = new Date(),
-): Promise<AccessChange> {
+): Promise<void> {
   requireOwner(viewer);
   const person = await target(env.DB, personId);
   if (person.isOwner || person.id === viewer.id)
@@ -328,5 +312,4 @@ export async function setDisabled(
     .where(
       disabled ? and(eq(people.id, personId), isNull(people.disabledAt)) : eq(people.id, personId),
     );
-  return { removed: disabled ? [person.email] : [] };
 }
