@@ -1,9 +1,9 @@
 // The people page (Owner only): who is in Carrel, their role on each project as one grid of selects that save on change, and
 // adding (in dialogs), sharing and disabling. Every change goes through app/lib/people-admin.server.ts, which checks the Owner.
 //
-// Carrel decides what a person may do once they are in; Cloudflare Access decides whether they get in at all, and Carrel
-// does not manage it: after an add the page says where the same email must also be allowed by hand (Zero Trust > Access
-// controls > Policies; the Worker's own Access tab offers only "Cloudflare account" and "Email domain").
+// This list is the one allow list. Cloudflare Access only proves who is asking (it admits everyone with a login code),
+// and the gate (workers/gate.ts) refuses anyone this list does not hold, so adding or disabling a person is a single
+// change here (docs/coauthors.md).
 
 import { useEffect } from "react";
 import { enhance } from "capsomer/behavior/field";
@@ -303,44 +303,13 @@ export default function People({ loaderData, actionData }: Route.ComponentProps)
           </div>
         </Alert>
       ) : actionData?.ok && actionData.added ? (
-        <Alert tone="warn" title={`Added ${actionData.added}. They cannot sign in yet.`}>
-          <div className="app-steps">
-            <p>Allow the same email in both places:</p>
-            <ol>
-              <li>
-                <strong>Desk</strong> (desk.dustinedwards.info). In Workers &amp; Pages &gt; carrel
-                &gt; Access, the policy today allows only <em>Cloudflare account</em> members, and
-                that tab offers only <em>Cloudflare account</em> and <em>Email domain</em>. For one
-                person who is not an account member, add an Include rule with the <em>Emails</em>{" "}
-                selector and their address: in Zero Trust &gt; Access controls &gt; Policies (a
-                reusable policy added to the Worker's application), or on the Worker's application
-                itself in Zero Trust &gt; Access controls &gt; Applications.
-              </li>
-              <li>
-                <strong>The AI door</strong> (carrel-mcp.dustinedwards.info), only if they will use
-                Carrel from Claude: in Zero Trust &gt; Access controls &gt; Policies, configure the
-                policy <em>Carrel people</em> (used by the Access for SaaS application{" "}
-                <em>Carrel AI Door</em>) and add the address to its Emails rule.
-              </li>
-            </ol>
-            <p>
-              <strong>Signing in without a Cloudflare account:</strong> Access emails a login code
-              only if <em>One-time PIN</em> is set up, in Zero Trust &gt; Integrations &gt; Identity
-              providers &gt; Add new identity provider &gt; One-time PIN. Without it, a person with
-              no Cloudflare account has no way to sign in.
-            </p>
-          </div>
-        </Alert>
+        <Banner tone="ok" title={`Added ${actionData.added}.`}>
+          They sign in at Desk with a code Access emails them, and this list decides what they may
+          do. Nothing else needs changing.
+        </Banner>
       ) : actionData?.ok && actionData.intent === "disable" ? (
-        <Alert tone="warn" title="Disabled. Carrel refuses them now.">
-          Also remove their email from the <code>carrel-people</code> rule group in Cloudflare
-          Access (Zero Trust &gt; Access controls &gt; Policies &gt; Rule groups), or they can still
-          get past Desk&apos;s sign-in. Carrel no longer does this for you.
-        </Alert>
-      ) : actionData?.ok && actionData.intent === "role" ? (
-        <Banner tone="ok">
-          Saved. If this left them with no role on any project, also remove their email from the{" "}
-          <code>carrel-people</code> rule group in Cloudflare Access.
+        <Banner tone="ok" title="Disabled.">
+          Carrel refuses them on their next request.
         </Banner>
       ) : null}
 

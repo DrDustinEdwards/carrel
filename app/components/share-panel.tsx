@@ -22,8 +22,8 @@ export function SharePanel({ site }: { site: boolean }) {
         </Alert>
       ) : answer?.ok ? (
         <Banner tone="warn" title={`Shared with ${answer.email}.`}>
-          They cannot sign in until their email is allowed in Cloudflare Access by hand. The People
-          page says where.
+          They sign in at Desk with a code Access emails them; their role here decides what they may
+          do.
         </Banner>
       ) : null}
       <fetcher.Form method="post" className="cap-stack">

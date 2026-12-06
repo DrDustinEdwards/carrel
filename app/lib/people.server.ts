@@ -86,8 +86,8 @@ export async function findViewer(
 
 /**
  * Everyone the Desk lets in: the active people who are neither a reviewer nor an agent (an agent's row carries
- * `agent:<name>`, which Access can never present). This is the list `carrel-desk-login`'s policies must match, the
- * Owner's `carrel-admin` and the co-authors' `carrel-people` together, which the Access drift check reads hashed.
+ * `agent:<name>`, which Access can never present). The daily Access drift check reads it hashed until the check runs
+ * with `roster-gated`, when Access admits everyone with a login and this list alone decides.
  */
 export async function deskPeopleEmails(db: D1Database, env: AdminEnv): Promise<string[]> {
   const rows = await drizzle(db)
