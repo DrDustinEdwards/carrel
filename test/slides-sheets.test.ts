@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { drizzle } from "drizzle-orm/d1";
 
 import { docEdits, sheetTabs } from "~/db/schema";
-import { setDocLock } from "~/lib/google/docs.server";
+import { setDocLock } from "~/lib/google/docs-review.server";
 import { assertAllowed, ServiceAccountRefused } from "~/lib/google/service-account.server";
 
 import { mailbox, testEnv } from "./env";

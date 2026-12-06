@@ -28,17 +28,15 @@ import { can, type Role } from "~/lib/roles";
 import { replaceRoom, roomDocument, roomVersion } from "~/lib/rooms.server";
 
 import { editsBetween, GOOGLE, paraWords, proposedText, type Mark } from "./doc-edits";
+import { changeInDoc, type Skipped } from "./docs-write.server";
+import { commentInDoc, reviewInDoc } from "./docs-review.server";
 import {
-  changeInDoc,
-  commentInDoc,
   fetchDoc,
   indexed,
   openSuggestions,
   paragraphsOf,
-  reviewInDoc,
   type Content,
   type GoogleDoc,
-  type Skipped,
   type Tab,
 } from "./docs.server";
 

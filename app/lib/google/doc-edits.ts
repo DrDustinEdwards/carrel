@@ -2,7 +2,8 @@
 
 import type { JsonDoc } from "capsomer/behavior/collab-editor";
 
-import type { EditAsked, Para } from "./docs.server";
+import type { EditAsked } from "./docs-edits.server";
+import type { Para } from "./docs.server";
 
 export type Mark = { type: string; attrs?: Record<string, unknown> };
 

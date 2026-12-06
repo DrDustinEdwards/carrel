@@ -4,7 +4,7 @@
     "jscpd": "jscpd@5.4.0"
   },
   "baseline": {
-    "measured_at": "96cb0f4",
+    "measured_at": "f70abef",
     "knip": {},
     "jscpd": {
       "clones": 34,
@@ -23,10 +23,9 @@
       "app/app.css": 526,
       "app/db/schema.ts": 752,
       "app/lib/ai-engine.server.ts": 616,
-      "app/lib/ai-write.server.ts": 505,
+      "app/lib/ai-write.server.ts": 501,
       "app/lib/books.server.ts": 773,
-      "app/lib/google/book-docs.server.ts": 551,
-      "app/lib/google/docs.server.ts": 1446,
+      "app/lib/google/book-docs.server.ts": 549,
       "app/lib/health.server.ts": 538,
       "app/lib/social/queue.server.ts": 621,
       "app/routes/book.file.tsx": 916,
@@ -41,8 +40,8 @@
       "cases": 480
     },
     "comments": {
-      "lines": 3878,
-      "code": 48725,
+      "lines": 3884,
+      "code": 48801,
       "percentage": 7.37
     }
   }

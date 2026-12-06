@@ -2,7 +2,7 @@
 // the folder. They call drive.server.ts and trash.server.ts, which hold the Owner rule (tools.ts, at its head).
 
 import { AiRefusal } from "~/lib/ai.server";
-import { labelOf } from "~/lib/google/docs.server";
+import { labelOf } from "~/lib/google/docs-edits.server";
 import { CARREL_FOLDER, createGoogleDoc } from "~/lib/google/drive.server";
 import { trashCarrelFile } from "~/lib/google/trash.server";
 

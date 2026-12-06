@@ -17,28 +17,25 @@ import type { Viewer } from "~/lib/people.server";
 import {
   AI_FILES,
   BEFORE_LIMIT,
-  changeInDoc,
-  commentInDoc,
-  commentInFile,
   GOOGLE_DOC,
   GOOGLE_SHEET,
   GOOGLE_SLIDES,
   googleError,
   indexedFile,
-  locate,
   type Para,
-  planEdits,
-  postBatch,
   READ_LIMIT,
   readGoogleDoc,
-  writeDone,
-  writtenOf,
-  type CommentAnchor,
-  type CommentInput,
   type DocRead,
-  type EditAsked,
   type Thread,
 } from "./docs.server";
+import { changeInDoc, writeDone, writtenOf } from "./docs-write.server";
+import {
+  commentInDoc,
+  commentInFile,
+  type CommentAnchor,
+  type CommentInput,
+} from "./docs-review.server";
+import { locate, planEdits, postBatch, type EditAsked } from "./docs-edits.server";
 import { saClient } from "./service-account.server";
 import { fetchSheet, threadsOf, readSheet, SHEETS, tabOf, writeInSheet } from "./sheets.server";
 
