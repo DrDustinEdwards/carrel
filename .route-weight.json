@@ -1,6 +1,31 @@
 {
   "enforce": true,
-  "budget_bytes": 575000,
+  "budget_bytes": 170000,
+  "signed_in": [
+    "routes/ai",
+    "routes/book",
+    "routes/editor",
+    "routes/frame",
+    "routes/history",
+    "routes/home",
+    "routes/legal",
+    "routes/manuscripts",
+    "routes/media",
+    "routes/mentions",
+    "routes/people",
+    "routes/project",
+    "routes/sites",
+    "routes/social",
+    "routes/transcript-draft",
+    "routes/unpublish",
+    "routes/writing"
+  ],
+  "routes": {
+    "routes/demos.progress": {
+      "budget_bytes": 252800,
+      "reason": "public chart demo hydrates the progress chart"
+    }
+  },
   "baseline": {
     "measured_at": "3e0d695",
     "routes": {
