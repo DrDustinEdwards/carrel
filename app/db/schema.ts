@@ -412,12 +412,12 @@ export const manuscripts = sqliteTable("manuscripts", {
   waiting: integer("waiting").notNull().default(0),
 });
 
-// The channel on which Google tells Carrel that a file changed (Drive changes.watch).
+/** The channel on which Google tells Carrel that a file changed (Drive changes.watch). `token` is '' since migration 0052 (an older row holds it until it is hashed); `tokenHash` is its SHA-256, the proof a notice is from this channel. */
 export const driveWatch = sqliteTable("drive_watch", {
   id: text("id").primaryKey(),
   resourceId: text("resource_id").notNull(),
-  /** Google sends it back on every notice: the proof that a notice is from this channel. */
   token: text("token").notNull(),
+  tokenHash: text("token_hash"),
   expiresAt: text("expires_at").notNull(),
   /** When a notice last refreshed the index, so a burst of edits refreshes it once a minute at most. */
   refreshedAt: text("refreshed_at"),

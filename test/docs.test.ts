@@ -6,7 +6,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { base64url } from "@dustinedwards/site-runtime/encoding";
+import { base64url, sha256Hex } from "@dustinedwards/site-runtime/encoding";
 
 import { docActivity, setDocLock } from "~/lib/google/docs-review.server";
 import { saveDocsEmail } from "~/lib/google/docs-email.server";
@@ -603,9 +603,16 @@ describe("awareness", () => {
       "/drive/v3/channels/stop",
     ]);
     // The new channel replaced the old one's row in a single batch: one row, the open channel's.
-    const rows = await testEnv.DB.prepare("SELECT id FROM drive_watch").all<{ id: string }>();
-    expect(rows.results.map((r) => r.id)).toEqual([google.state.channels[1]!.id]);
+    const rows = await testEnv.DB.prepare("SELECT id, token, token_hash FROM drive_watch").all<{
+      id: string;
+      token: string;
+      token_hash: string;
+    }>();
     const open = google.state.channels[1]!;
+    // Only the token's SHA-256 is stored; the text Google holds is nowhere in D1.
+    expect(rows.results).toEqual([
+      { id: open.id, token: "", token_hash: await sha256Hex(String(open.token)) },
+    ]);
     expect(open).toMatchObject({
       type: "web_hook",
       address: expect.stringMatching(/\/drive-changes$/),
@@ -638,6 +645,17 @@ describe("awareness", () => {
     expect((await notice(open.id, open.token)).status).toBe(200);
     expect(waits).toHaveLength(1);
     await Promise.all(waits);
+
+    // A channel opened before migration 0052 holds its token as text: it still answers, and the next run hashes it.
+    await testEnv.DB.prepare("UPDATE drive_watch SET token = ?, token_hash = NULL")
+      .bind("legacy-token")
+      .run();
+    expect((await notice(open.id, "legacy-token")).status).toBe(200);
+    expect((await notice(open.id, "")).status).toBe(404);
+    expect(await keepWatching(env, google.fetch, now)).toBe("watching");
+    const upgraded = await testEnv.DB.prepare("SELECT token, token_hash FROM drive_watch").first();
+    expect(upgraded).toEqual({ token: "", token_hash: await sha256Hex("legacy-token") });
+    expect((await notice(open.id, "legacy-token")).status).toBe(200);
   });
 });
 
