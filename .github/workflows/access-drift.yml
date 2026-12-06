@@ -18,7 +18,7 @@ jobs:
     with:
       app: carrel-desk-login
       admins-url: https://desk.dustinedwards.info/admin/access-drift
-      site-runtime-ref: v0.59.0
+      site-runtime-ref: v0.191.0
     secrets:
       ACCESS_READ_TOKEN: ${{ secrets.ACCESS_READ_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
