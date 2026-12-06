@@ -3,7 +3,7 @@
 // takes down or moves. The write tests run Carrel's real code against site-api's reference site.
 
 import { RouterContextProvider } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { writeToSite } from "~/lib/content.server";
 import { cloudflareContext, cspNonceContext, viewerContext } from "~/lib/context";
@@ -106,6 +106,8 @@ describe("prepareLegalWrite", () => {
 let projectId: number;
 let ownerId: number;
 
+afterEach(() => vi.useRealTimers());
+
 beforeEach(async () => {
   await resetDb();
   ownerId = await addPerson("owner@test.invalid", { owner: true });
@@ -160,19 +162,23 @@ describe("a legal page written to the site", () => {
 
   it("stamps last_updated when the text sent with a publish changed", async () => {
     const site = fakeSite();
+    // A fixed midday, so the date read after the write cannot differ from the one the write stamped at UTC midnight.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
     const version = await seed(site, "page.privacy", `${FRONT}Intro.\n`);
     const published = await write(site, "page.privacy", {
       action: "publish",
       expectedVersion: version,
       source: `${FRONT}Changed.\n`,
     });
+    vi.useRealTimers();
     expect(published.ok).toBe(true);
     expect(
       readKey(
         splitSource((await site.adapter.content.get("page.privacy"))!.source).front,
         "last_updated",
       ),
-    ).toBe(new Date().toISOString().slice(0, 10));
+    ).toBe("2026-11-20");
   });
 
   it("is refused at publish or schedule with a field missing, and the site hears no write after the seed", async () => {
@@ -307,8 +313,7 @@ describe("the Legal tab", () => {
 
   it("lists each legal page, says which are not set up, and flags a page behind the shared text", async () => {
     const site = fakeSite();
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = site.fetch;
+    vi.stubGlobal("fetch", site.fetch);
     try {
       await seed(site, "page.privacy", `${FRONT}<!-- shared:analytics -->\n`);
       // The shared text changes after the page was written to the site.
@@ -332,7 +337,7 @@ describe("the Legal tab", () => {
       expect(data.canManage).toBe(true);
       expect(data.sections).toHaveLength(2);
     } finally {
-      globalThis.fetch = realFetch;
+      vi.unstubAllGlobals();
     }
   });
 

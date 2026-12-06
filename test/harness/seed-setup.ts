@@ -163,8 +163,6 @@ export async function setup(base: Env) {
   await share(siteId, rosa, "editor");
   await share(siteId, sam, "reader");
   const owner = await viewer(db, env, HARNESS_OWNER);
-  const rosaV = await viewer(db, env, HARNESS_EDITOR);
-  void sam;
 
   return {
     db,
@@ -180,11 +178,9 @@ export async function setup(base: Env) {
     person,
     dustin,
     rosa,
-    sam,
     siteId,
     share,
     owner,
-    rosaV,
   };
 }
 

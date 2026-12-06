@@ -191,9 +191,12 @@ describe("the token's audience", () => {
       resource: "https://mcp.dustinedwards.info/mcp",
     }).toString();
     const response = await door(new Request(authorize));
-    expect(response.status).not.toBe(200);
-    const location = response.headers.get("Location");
-    if (location) expect(new URL(location).searchParams.get("code")).toBeNull();
+    // Refused to the client's own callback with invalid_target, and no code.
+    expect(response.status).toBe(302);
+    const back = new URL(response.headers.get("Location")!);
+    expect(back.origin + back.pathname).toBe(REDIRECT);
+    expect(back.searchParams.get("error")).toBe("invalid_target");
+    expect(back.searchParams.get("code")).toBeNull();
   });
 
   it("PLANT: a token that reached the handler for any other audience is refused before the tools", async () => {

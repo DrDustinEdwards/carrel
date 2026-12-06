@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { autosave, readDraft } from "~/lib/content.server";
 import { runHealth } from "~/lib/health.server";
+import { TOOLS } from "~/lib/mcp/tools";
 import { requireSiteProject } from "~/lib/projects.server";
 
 import { mailbox, testEnv, seedDesk } from "./env";
@@ -95,7 +96,10 @@ describe("the protocol", () => {
       deps: { fetcher: site.fetch, carrelOrigin: CARREL },
       era: "legacy",
     });
-    expect((await legacy.list()).length).toBe(37);
+    // Every tool the server defines, however many there are this month; a tool lost from the list shows as a name missing.
+    expect((await legacy.list()).map((t) => t.name).sort()).toEqual(
+      TOOLS.map((t) => t.name).sort(),
+    );
     expect((await legacy.call("carrel_list_projects")).structuredContent).toMatchObject({
       projects: [{ slug: SLUG, role: "reader" }],
     });
@@ -320,7 +324,9 @@ describe("delete library photos", () => {
     const refused = await (
       await connect("editor@test.invalid")
     ).call("carrel_delete_media", { project: SLUG, ids: [file.id] });
-    expect(JSON.stringify(refused)).toContain("Owner");
+    expect(refused).toMatchObject({
+      structuredContent: { ok: false, message: expect.stringContaining("Owner") },
+    });
     expect(deletedOn(site)).toEqual([]);
     const done = await (
       await connect("owner@test.invalid")
@@ -607,7 +613,7 @@ describe("publish by instruction (decision 2)", () => {
   });
 });
 
-describe("transcripts (site-api v0.36.0)", () => {
+describe("transcripts", () => {
   const VTT = (words: string) =>
     `WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nThis is ${words}.\n\n00:00:04.000 --> 00:00:08.000\nCaught from rats.\n`;
   const transcripts = () => (site.adapter as ReturnType<typeof memoryAdapter>).transcripts;

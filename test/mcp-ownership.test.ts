@@ -25,6 +25,7 @@ const CALLS: Record<string, Record<string, unknown>> = {
     project: SITE,
     item: "post-one",
     source: "---\ntitle: Post one\n---\nNot yours.\n",
+    sources: [],
   },
   carrel_save_transcript: {
     project: SITE,
@@ -32,7 +33,7 @@ const CALLS: Record<string, Record<string, unknown>> = {
     edits: [{ find: "Wheel's", replace: "Weil's" }],
   },
   carrel_voice_brief: { project: SITE },
-  carrel_check_post_text: { project: SITE, source: "# x" },
+  carrel_check_post_text: { project: SITE, source: "# x", sources: [] },
   carrel_preview_item: { project: SITE, item: "post-one", source: "# x" },
   carrel_get_checks: { project: SITE, item: "post-one" },
   carrel_add_finding: { project: SITE, item: "post-one", message: "m" },
@@ -124,6 +125,10 @@ describe("every id-taking tool proves the caller may reach the id", () => {
       for (const email of ["stranger@test.invalid", "elsewhere@test.invalid"]) {
         const result = await (await connect(email)).call(tool, args);
         expect(result.isError, `${tool} as ${email}: ${result.content[0]?.text}`).toBe(true);
+        // The refusal is the ownership one, not a schema or validation error that would also set isError.
+        expect(result.content[0]?.text, `${tool} as ${email}`).toMatch(
+          /^(Not found, or not shared with this person\.|Forbidden: )/,
+        );
       }
       expect(await written()).toEqual([0, 0, 0, 0, 0]);
       expect((await site.adapter.content.get("post-one"))?.status).toBe("draft");

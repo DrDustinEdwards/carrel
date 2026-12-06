@@ -68,7 +68,6 @@ export async function share(
     .run();
 }
 
-/** A fresh database with one book shared the usual way: an owner, an editor and a reader. */
 /** The desk every route and tool test starts from: an Owner, an Editor on a site project, and the optional extra people (the reader and the reviewer are readers on it, the stranger is on none). */
 export async function seedDesk(
   slug: string,

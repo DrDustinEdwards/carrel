@@ -14,7 +14,7 @@ import { loader as projectLoader } from "~/routes/project";
 
 import { addPerson, addProject, resetDb } from "./env";
 import { typeIn } from "./room";
-import { connectedEnv, fakeSite, kindedAdapter, routeContext, viewerFor } from "./site";
+import { connectedEnv, fakeSite, kindedAdapter, routeContext, settle, viewerFor } from "./site";
 
 const SLUG = "de-info";
 const OWNER = "owner@test.invalid";
@@ -27,15 +27,6 @@ beforeEach(async () => {
 });
 
 const contextFor = (env: Env) => routeContext(env, OWNER);
-
-async function settled<T>(run: () => Promise<T>): Promise<T | Response> {
-  try {
-    return await run();
-  } catch (thrown) {
-    if (thrown instanceof Response) return thrown;
-    throw thrown;
-  }
-}
 
 async function seeded() {
   const site = fakeSite(kindedAdapter());
@@ -116,7 +107,7 @@ describe("every kind the site reports", () => {
       outcome: { ok: true, action: "save", status: "published" },
     });
 
-    const previewed = (await settled(async () =>
+    const previewed = (await settle(
       previewLoader({
         request: new Request(`${url}/preview`),
         params,

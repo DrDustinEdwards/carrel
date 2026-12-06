@@ -1,6 +1,6 @@
 // Desk's Home, Writing list and header search read across every project the viewer may open, and only
-// those: an AI draft is private to its person, a project not shared never appears, and the header's
-// count is the sum of the rows Home shows.
+// those: an AI draft is private to its person, a project not shared never appears, and a row set for
+// later leaves the queue until it changes.
 
 import { SiteApiError } from "@dustinedwards/site-api/client";
 import { beforeEach, describe, expect, it } from "vitest";

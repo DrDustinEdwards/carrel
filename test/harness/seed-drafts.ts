@@ -11,7 +11,7 @@ import type { seedCommunity } from "./seed-community";
 export async function seedDrafts(
   s: Seed & Awaited<ReturnType<typeof seedPosts>> & Awaited<ReturnType<typeof seedCommunity>>,
 ) {
-  const { db, site, env, siteId, owner, rosaV, sitePr } = s;
+  const { db, site, env, siteId, owner, sitePr } = s;
   // Dustin's own working copy of one draft, so the editor shows a draft saved in Carrel.
   const draftDoc = await site.adapter.content.get("what-a-carrel-is-for");
   await autosave(db, sitePr, owner, "what-a-carrel-is-for", {
@@ -83,7 +83,6 @@ export async function seedDrafts(
     },
     site.fetch,
   );
-  void rosaV;
 
   // One draft with a history, a working copy that has moved on from the site, and an AI draft beside it:
   // the screens that show revisions, diffs and draft compare. Added after the other AI draft, so its id is 2.

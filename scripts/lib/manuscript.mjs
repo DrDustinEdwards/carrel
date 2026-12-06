@@ -98,7 +98,8 @@ export function buildBook(sources) {
     let chapter = null;
     if (!hasChapters) {
       chapter = {
-        title: source.name.replace(/\.docx$/i, ""),
+        // A file named "01-arrival.docx" is the chapter "arrival": its number is the order, which the folder's own number carries.
+        title: source.name.replace(/\.docx$/i, "").replace(/^\d+[-_. ]+(?=\S)/, ""),
         source: source.name,
         scenes: [{ blocks: [] }],
       };

@@ -120,7 +120,7 @@ export async function seedPosts(s: Seed) {
     },
   ];
   for (const p of posts) {
-    const saved = await site.adapter.content.saveDraft(p.slug, {
+    const draft = await site.adapter.content.saveDraft(p.slug, {
       source: p.source,
       expectedVersion: null,
       changeId: `seed-${p.slug}`,
@@ -131,7 +131,7 @@ export async function seedPosts(s: Seed) {
         sitePr,
         owner,
         p.slug,
-        { action: "publish", expectedVersion: saved.version },
+        { action: "publish", expectedVersion: draft.version },
         site.fetch,
       );
   }
@@ -174,13 +174,13 @@ export async function seedPosts(s: Seed) {
       '---\ntitle: "COI primers: LCO1490 and HCO2198"\n---\n\nThe PCR protocol for COI barcoding.\n',
     ],
   ] as const) {
-    const saved = await site.adapter.content.saveDraft(id, {
+    const draft = await site.adapter.content.saveDraft(id, {
       source,
       expectedVersion: null,
       changeId: `seed-${id}`,
     });
     await site.adapter.content.publish(id, {
-      expectedVersion: saved.version,
+      expectedVersion: draft.version,
       changeId: `seed-pub-${id}`,
     });
   }
