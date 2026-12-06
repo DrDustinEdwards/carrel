@@ -48,3 +48,12 @@ GitHub repository, Settings, Secrets and variables, Actions:
 Token (Cloudflare dashboard, Manage Account, Account API tokens): the "Edit Cloudflare Workers" template plus Account, D1, Edit, scoped to this one account and the dustinedwards.info zone. The KV list in step 3 is covered by the template's Workers KV Storage permission, and `wrangler rollback` by Workers Scripts, Edit.
 
 `npm run deploy:ci` still runs `scripts/deploy.mjs` without `--prepare`, which deploys at the end with the repository's own wrangler, for a deploy by hand from a machine that has the variables.
+
+## Record of hand-run migration 0034
+
+`0034_google_token_sealed.sql` is a `-- contract:` migration, so the deploy step refuses it and it was run by hand before the deploy that ships the sealed token format. It ran, so the file stays as it is: a migration already applied cannot be edited or turned into an ordinary tracked one without changing its hash in `drizzle/manifest.json`, and an `--apply` that sees it as new would run `DELETE FROM google_tokens` again. What it did:
+
+- It deleted every row of `google_tokens`. The table held one grant, Dustin's own Drive refresh token, which a migration cannot reseal (the crypto runs in the Worker). One "Connect Google" on the home page makes the grant again.
+- It dropped the `iv` column, because the sealed value (`v1:keyId:ivHex:cipherHex`) keeps its iv inside `refresh_token`.
+
+The table is excluded from the nightly dump (`EXCLUDED_TABLES` in `app/lib/backup-checks.ts`), so there is no dump of it to restore: a lost grant is made again, not recovered. A fresh database built from `drizzle/` runs 0034 against an empty table, where the delete does nothing, so the order is safe there.
