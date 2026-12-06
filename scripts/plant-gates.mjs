@@ -179,7 +179,7 @@ const PLANTS = [
   },
   {
     gate: "tests",
-    file: "app/lib/mcp/tools.ts",
+    file: "app/lib/mcp/tools-posts.ts",
     find: 'title: "Flag a problem",\n    scope: "write",',
     replace: 'title: "Flag a problem",\n    scope: "read",',
     label: "a tool that writes declared as reading",
