@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { autosave, readDraft } from "~/lib/content.server";
 import { runHealth } from "~/lib/health.server";
+import pkg from "../package.json";
 import { TOOLS } from "~/lib/mcp/tools";
 import { requireSiteProject } from "~/lib/projects.server";
 
@@ -88,7 +89,7 @@ describe("the protocol", () => {
     );
     expect(init.result).toMatchObject({
       protocolVersion: LEGACY,
-      serverInfo: { name: "carrel" },
+      serverInfo: { name: "carrel", version: pkg.version },
       capabilities: { tools: {} },
     });
     const legacy = await connectAs("reader@test.invalid", "Claude", {
