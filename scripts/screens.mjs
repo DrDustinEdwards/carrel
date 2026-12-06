@@ -3,7 +3,8 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { launch, open, SCREENS, startHarness, visit } from "./lib/harness.mjs";
+import { launch, open, startHarness, visit } from "./lib/harness.mjs";
+import { SCREENS } from "./lib/screens.mjs";
 
 const out = process.argv[2];
 const only = process.argv[3];

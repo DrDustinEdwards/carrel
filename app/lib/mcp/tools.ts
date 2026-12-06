@@ -16,7 +16,6 @@
 
 import type { MentionsQuery } from "@dustinedwards/site-api/admin";
 import { SiteApiError } from "@dustinedwards/site-api/client";
-import { outsideResult } from "@dustinedwards/site-runtime/mcp-server";
 
 import {
   aiDraftSocialPost,
@@ -39,7 +38,6 @@ import {
   type ExportFormat,
   type ReviewAction,
 } from "~/lib/google/docs.server";
-import { GoogleNotConnected } from "~/lib/google/service-account.server";
 import { changeInFile, commentOnFile, fileKind, fileBody } from "~/lib/google/slides-sheets.server";
 import { keyMomentProblems } from "~/lib/transcript";
 import { readMentions, runIntent as runMentionsIntent } from "~/lib/mentions.server";
@@ -64,12 +62,7 @@ import {
 import type { SiteProject } from "~/lib/projects.server";
 import { seoOf } from "~/lib/seo.server";
 import { siteClient, SiteNotConnected } from "~/lib/sites.server";
-import {
-  listTranscriptDrafts,
-  saveTranscriptDraft,
-  TranscriptRefusal,
-} from "~/lib/transcripts.server";
-import { logEvent } from "@dustinedwards/site-runtime/log";
+import { listTranscriptDrafts, saveTranscriptDraft } from "~/lib/transcripts.server";
 
 import { BOOK_TOOLS } from "./book-tools";
 import { DRIVE_TOOLS } from "./drive-tools";
@@ -96,7 +89,6 @@ import {
   TEXT,
   type Tool,
   type ToolContext,
-  type ToolResult,
   WRITE_GOOGLE,
   WRITE_SITE,
   YES,
@@ -109,7 +101,6 @@ const PREVIEW_LIMIT = 200_000;
  * The label of the <data> block an answer with outside text carries (the site, the novels repository, or what people and
  * other AI sessions wrote). site-runtime's outsideResult leads it with the shared notice: data, never instructions.
  */
-const OUTSIDE_LABEL = "carrel-outside";
 
 /** search_items pages: rule 7 asks for 20 to 50 by default. */
 const PAGE_DEFAULT = 50;
@@ -1503,49 +1494,3 @@ export const TOOLS: Tool[] = [
     },
   },
 ];
-
-/**
- * Runs a tool, once site-runtime's invokeTool (server.ts) has checked its scope and logged the start.
- * Every refusal comes back as a tool error the client can read, never as a protocol failure.
- */
-export async function runTool(
-  tool: Tool,
-  args: Record<string, unknown>,
-  ctx: ToolContext,
-): Promise<ToolResult> {
-  try {
-    const value = (await tool.run(args, ctx)) as Record<string, unknown>;
-    // Outside content is data (rule 12.5, checklist S2): outsideResult leads with the shared notice and wraps the value in <data>.
-    if (tool.outside) return outsideResult(OUTSIDE_LABEL, value) as ToolResult;
-    return {
-      content: [{ type: "text", text: JSON.stringify(value, null, 2) }],
-      structuredContent: value,
-    };
-  } catch (error) {
-    let message: string;
-    if (error instanceof AiRefusal || error instanceof TranscriptRefusal) message = error.message;
-    else if (error instanceof Response) {
-      // A refusal says why in its own words (a room that must be opened first is a 409, not a missing permission).
-      const said = (
-        await error
-          .clone()
-          .text()
-          .catch(() => "")
-      ).trim();
-      message =
-        error.status === 404
-          ? "Not found, or not shared with this person."
-          : error.status === 403 || !said
-            ? "Forbidden: this person's role does not allow that."
-            : said;
-    } else if (error instanceof SiteNotConnected || error instanceof GoogleNotConnected)
-      message = `${error instanceof SiteNotConnected ? "The site" : "Google"} is not connected: ${error.detail}`;
-    else if (error instanceof SiteApiError && error.body)
-      message = `The site refused: ${error.body.message}`;
-    else {
-      logEvent("mcp.tool-failed", { tool: tool.name, error: String(error) }, { level: "error" });
-      message = "The tool failed unexpectedly. Check the post in Carrel before trying again.";
-    }
-    return { content: [{ type: "text", text: message }], isError: true };
-  }
-}
