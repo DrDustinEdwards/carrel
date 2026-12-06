@@ -602,6 +602,9 @@ describe("awareness", () => {
       "/drive/v3/changes/watch",
       "/drive/v3/channels/stop",
     ]);
+    // The new channel replaced the old one's row in a single batch: one row, the open channel's.
+    const rows = await testEnv.DB.prepare("SELECT id FROM drive_watch").all<{ id: string }>();
+    expect(rows.results.map((r) => r.id)).toEqual([google.state.channels[1]!.id]);
     const open = google.state.channels[1]!;
     expect(open).toMatchObject({
       type: "web_hook",

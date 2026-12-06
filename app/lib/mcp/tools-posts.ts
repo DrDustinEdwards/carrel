@@ -1,5 +1,7 @@
 // The posts tools: projects, items, drafts and transcripts. Split from tools.ts; the rules in its header hold here too (no role logic).
 
+import { logEvent } from "@dustinedwards/site-runtime/log";
+
 import { AiRefusal, itemFindings, listAiDrafts, saveAiDraft } from "~/lib/ai.server";
 import { readDoc, readDraft } from "~/lib/content.server";
 import { keyMomentProblems } from "~/lib/transcript";
@@ -49,6 +51,8 @@ function decodeOffsetCursor(cursor: string): number {
     );
   return Number(match[1]);
 }
+
+const SAVED_WHERE = "Beside Dustin's draft in Carrel's editor, under AI drafts.";
 
 export const POST_TOOLS: Tool[] = [
   {
@@ -177,8 +181,14 @@ export const POST_TOOLS: Tool[] = [
     },
     annotations: ADD_HERE,
     outputSchema: shape(
-      { saved: YES, aiDraftId: ID, where: TEXT, checks: { type: "object" } },
-      { basedOnVersion: ANY, seo: ANY, timing: ANY },
+      { saved: YES, aiDraftId: ID, where: TEXT },
+      {
+        checks: { type: "object" },
+        basedOnVersion: ANY,
+        seo: ANY,
+        timing: ANY,
+        checksProblem: TEXT,
+      },
     ),
     outside: false,
     run: async (args, ctx) => {
@@ -193,19 +203,35 @@ export const POST_TOOLS: Tool[] = [
         { source, note: str(args, "note", { optional: true, max: MAX.note }), sources },
         ctx.deps.fetcher,
       );
-      const checks = checkAgainstPack(await packFor(ctx, p), source, sources);
-      const seo = await seoOf(ctx.env, p, source, { id: str(args, "item") }, ctx.deps.fetcher);
-      const doc = await readDoc(ctx.env, p, str(args, "item"), ctx.deps.fetcher).catch(() => null);
-      const timing = doc?.transcript ? keyMomentProblems(source, doc.transcript) : [];
-      return {
-        saved: true,
-        aiDraftId: saved.id,
-        basedOnVersion: saved.baseVersion,
-        where: "Beside Dustin's draft in Carrel's editor, under AI drafts.",
-        checks,
-        seo,
-        ...(timing.length ? { timing } : {}),
-      };
+      // The draft is stored. A check that cannot run (the site or the voice pack did not answer) is said beside it, not
+      // a failure of the save: a client told the save failed would retry it and store the same draft twice.
+      try {
+        const checks = checkAgainstPack(await packFor(ctx, p), source, sources);
+        const seo = await seoOf(ctx.env, p, source, { id: str(args, "item") }, ctx.deps.fetcher);
+        const doc = await readDoc(ctx.env, p, str(args, "item"), ctx.deps.fetcher).catch(
+          () => null,
+        );
+        const timing = doc?.transcript ? keyMomentProblems(source, doc.transcript) : [];
+        return {
+          saved: true,
+          aiDraftId: saved.id,
+          basedOnVersion: saved.baseVersion,
+          where: SAVED_WHERE,
+          checks,
+          seo,
+          ...(timing.length ? { timing } : {}),
+        };
+      } catch (error) {
+        logEvent("mcp.save-draft-checks-failed", { error: String(error) }, { level: "warn" });
+        return {
+          saved: true,
+          aiDraftId: saved.id,
+          basedOnVersion: saved.baseVersion,
+          where: SAVED_WHERE,
+          checksProblem:
+            "The draft is saved, but its checks could not run (the site or the voice sample did not answer). Run carrel_check_post_text on the same text; do not save it again.",
+        };
+      }
     },
   },
   {

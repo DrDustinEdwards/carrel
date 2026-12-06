@@ -24,6 +24,7 @@ import type { Viewer } from "~/lib/people.server";
 import { answer, kitBase } from "~/lib/kit.server";
 import { requireSiteProject, type SiteProject } from "~/lib/projects.server";
 import { siteClient, siteUnreachable } from "~/lib/sites.server";
+import { readCappedBytes } from "@dustinedwards/site-runtime/body";
 import { absoluteUrl } from "@drdustinedwards/site-helpers/head";
 
 /** The authorship record's action for each kind the kit records. */
@@ -111,12 +112,20 @@ export async function mediaBytes(
   if (!detail || !CROPPABLE.includes(bareType(detail.contentType)) || detail.bytes > limit)
     return null;
   const src = absoluteUrl(source.site.origin, detail.url);
+  // The site's own files only: an absolute URL in its answer must not make Carrel fetch some other host.
+  if (new URL(src).origin !== new URL(source.site.origin).origin) return null;
   const response = await fetcher(src);
   if (!response.ok) return null;
   // The declared size is checked before the body is read, so a site that lies about it costs a header, not the file.
   if (Number(response.headers.get("content-length") ?? 0) > limit) return null;
-  const bytes = await response.arrayBuffer();
-  return bytes.byteLength > limit ? null : { bytes, type: bareType(detail.contentType) };
+  // Counted as it arrives: over the limit is null, whatever the headers said.
+  const body = await readCappedBytes(response, limit);
+  if (!body?.byteLength) return null;
+  const bytes = body.buffer.slice(
+    body.byteOffset,
+    body.byteOffset + body.byteLength,
+  ) as ArrayBuffer;
+  return { bytes, type: bareType(detail.contentType) };
 }
 
 /** As siteUnreachable, and a site with no media library (501) says so. */

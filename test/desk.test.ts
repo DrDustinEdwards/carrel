@@ -2,12 +2,14 @@
 // those: an AI draft is private to its person, a project not shared never appears, and the header's
 // count is the sum of the rows Home shows.
 
+import { SiteApiError } from "@dustinedwards/site-api/client";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { bringBack, needsYou, searchEverything, setLater, writingRows } from "~/lib/desk.server";
+import { unreachable } from "~/lib/mentions.server";
 import { visibleProjects } from "~/lib/people.server";
 
-import { addPerson, addProject, resetDb, share, testEnv } from "./env";
+import { addBook, addPerson, addProject, resetDb, share, testEnv } from "./env";
 import { viewerFor } from "./site";
 
 let mine: number;
@@ -61,6 +63,21 @@ describe("what Desk lists across projects", () => {
     expect(forOwner.map((n) => n.group)).toEqual(["due"]);
   });
 
+  it("sends a book's waiting AI drafts to the book, not to a Writing list that holds sites only", async () => {
+    const editor = await viewerFor("editor@test.invalid");
+    const book = await addBook("novel");
+    await share(book, editor.id, "editor");
+    await testEnv.DB.prepare(
+      "INSERT INTO item_drafts (project_id, item_id, person_id, client, kind, body) VALUES (?, 'chapters/01.md', ?, 'Claude', 'text', 'x')",
+    )
+      .bind(book, editor.id)
+      .run();
+    const needs = await needsYou(testEnv.DB, editor, await visibleProjects(testEnv.DB, editor));
+    const hrefs = needs.filter((n) => n.group === "ai").map((n) => n.action.href);
+    expect(hrefs).toContain("/b/novel");
+    expect(hrefs).toContain("/writing?waiting=ai&site=de-info");
+  });
+
   it("lists posts only from shared sites, leaves data kinds out, and finds by title", async () => {
     const editor = await viewerFor("editor@test.invalid");
     const owner = await viewerFor("owner@test.invalid");
@@ -96,5 +113,17 @@ describe("what Desk lists across projects", () => {
     await setLater(testEnv.DB, editor, two, tomorrow);
     await bringBack(testEnv.DB, editor, two.id);
     expect((await needsYou(testEnv.DB, editor, visible)).every((n) => !n.later)).toBe(true);
+  });
+});
+
+describe("a site's refusal on the mentions list", () => {
+  it("says what the site refused instead of calling it an outage", () => {
+    const refused = new SiteApiError(403, {
+      error: "forbidden",
+      message: "This key may not read mentions.",
+    } as never);
+    expect(unreachable(refused)).toBe("The site refused: This key may not read mentions.");
+    expect(unreachable(new SiteApiError(502, null))).toBe("The site answered 502.");
+    expect(unreachable(new Error("other"))).toBeNull();
   });
 });

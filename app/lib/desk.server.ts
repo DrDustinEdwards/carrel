@@ -127,8 +127,12 @@ export async function needsYou(
   for (const row of ai) {
     const p = known.get(row.projectId);
     if (!p) continue;
-    // The Writing list, narrowed to this site's posts that have AI drafts waiting beside the person's own.
-    const href = `/writing?waiting=ai&site=${encodeURIComponent(p.slug)}`;
+    // The Writing list, narrowed to this site's posts that have AI drafts waiting beside the person's own. The Writing
+    // list holds sites only, so a book's drafts are reviewed on its own page.
+    const href =
+      p.kind === "book"
+        ? `/b/${encodeURIComponent(p.slug)}`
+        : `/writing?waiting=ai&site=${encodeURIComponent(p.slug)}`;
     out.push({
       id: `ai-${p.id}`,
       group: "ai",

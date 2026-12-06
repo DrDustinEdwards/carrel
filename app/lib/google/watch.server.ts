@@ -56,10 +56,13 @@ export async function keepWatching(
   if (!res.ok) throw new Error(`Drive did not open the change channel (${res.status}).`);
   const channel = (await res.json()) as { resourceId: string; expiration?: string };
   const expiresAt = new Date(Number(channel.expiration) || now.getTime() + LIFETIME_MS);
-  await d.delete(driveWatch);
-  await d
-    .insert(driveWatch)
-    .values({ id, resourceId: channel.resourceId, token, expiresAt: expiresAt.toISOString() });
+  // One batch, so a failure between the two cannot leave the new channel open with no row to match its notices.
+  await d.batch([
+    d.delete(driveWatch),
+    d
+      .insert(driveWatch)
+      .values({ id, resourceId: channel.resourceId, token, expiresAt: expiresAt.toISOString() }),
+  ]);
   if (old) {
     // A channel left open only sends notices this endpoint now refuses, so a failed stop is logged, not thrown.
     const stop = await sa
