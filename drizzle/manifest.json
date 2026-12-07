@@ -54,6 +54,7 @@
     "0049_drop_merged_tables.sql": "f199469c8371054822e4c4ed5037cff899f1175c6d1518aa60fe0a218bf2ac5c",
     "0050_project_made_by.sql": "eef960be8e931e4504eed3ae6fa7e6feba4577ce55a11802cb7dd7418a993c83",
     "0051_schedules.sql": "71ca574236abb4d37cc2c745d08a7a1095bf55a1381c0e81e7ea923d7bfeb893",
-    "0052_drive_watch_token_hash.sql": "8b43cef8255b6d965ad87718fefbd20c74a50d18d37d05c4548d70c2d7992857"
+    "0052_drive_watch_token_hash.sql": "8b43cef8255b6d965ad87718fefbd20c74a50d18d37d05c4548d70c2d7992857",
+    "0053_indgamers.sql": "ba92e95ea208841b63124b6ccec1875e68335de0abff8172ca28ec55f1b54273"
   }
 }

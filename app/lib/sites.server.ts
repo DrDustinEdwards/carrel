@@ -12,7 +12,8 @@ export type SiteId =
   | "foxing"
   | "txasm"
   | "julieedwards"
-  | "bsw";
+  | "bsw"
+  | "indgamers";
 
 type SiteEntry = {
   name: string;
@@ -148,6 +149,18 @@ const SITES: Record<SiteId, SiteEntry> = {
     // Its pages are code in its own repository, so the site lists no items: Carrel reaches it for its media library.
     keepPublic: [],
     // No Search Console property: it answers noindex on workers.dev until it has its own domain.
+  },
+  indgamers: {
+    name: "Ind[ie] Gamers",
+    origin: (env) => env.SITE_INDGAMERS_ORIGIN,
+    key: (env) => env.SITE_INDGAMERS_KEY,
+    keyName: "SITE_INDGAMERS_KEY",
+    keepPublic: [],
+    // The shape of indgamers' app/lib/carrel/source.ts: YAML front matter, then the Markdown body. The id is the
+    // address, /devlog/<id> or /games/<id>, and `kind` (devlog or game) cannot change after the first save.
+    newSource: () =>
+      ["---", "kind: devlog", 'title: ""', 'summary: ""', "tags: []", "---", ""].join("\n"),
+    // No Search Console property until indgamers.com is verified there.
   },
 };
 
