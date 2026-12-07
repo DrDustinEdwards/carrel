@@ -57,3 +57,13 @@ Token (Cloudflare dashboard, Manage Account, Account API tokens): the "Edit Clou
 - It dropped the `iv` column, because the sealed value (`v1:keyId:ivHex:cipherHex`) keeps its iv inside `refresh_token`.
 
 The table is excluded from the nightly dump (`EXCLUDED_TABLES` in `app/lib/backup-checks.ts`), so there is no dump of it to restore: a lost grant is made again, not recovered. A fresh database built from `drizzle/` runs 0034 against an empty table, where the delete does nothing, so the order is safe there.
+
+## Record of dropped tables
+
+`0046_drop_unused_tables.sql` dropped `mcp_sessions`, `voice_cuts`, `mcp_calls` and `ai_publications` by hand, after Dustin approved it and the Time Travel bookmark was read. It ran, so the file is not edited. What the drop gave up, so nobody looks for it:
+
+- `mcp_calls` held 111 rows of the old tool-call log. The log now lives in the ToolCallLog Durable Object, which starts empty; the 111 rows were not copied. They survive only in `mcp_calls.json` of a nightly dump taken before 0046 ran (the `carrel-backups` bucket, and the off-account copy in capsid-backups), for as long as those dumps are kept.
+- `ai_publications` held the older publication history. 0045 moved the rows onto `changes` without `emailed_at` and `email_error`, so those two columns are empty for every row from before 0045.
+- `mcp_sessions` and `voice_cuts` were empty.
+
+The tables are not recreated: nothing reads or writes them, and a history table kept only to hold old rows would be a table nobody owns. If the 111 `mcp_calls` rows are ever wanted, read them from that older dump; do not restore the dump into the live database.

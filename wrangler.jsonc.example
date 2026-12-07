@@ -6,7 +6,7 @@
  * `wrangler secret put`, never here: ADMIN_EMAIL (the Owner) and CO_OWNER_EMAILS (co-owners, comma-separated), ACCESS_AUD (the AUD tag of the Worker's Access application),
  * ACCESS_SAAS_CLIENT_ID and ACCESS_SAAS_CLIENT_SECRET (the AI door's Access for SaaS login), and one
  * key per site, SITE_DUSTINEDWARDS_KEY, SITE_GERMOMICS_KEY, SITE_FOXHOUND_KEY, SITE_FOXING_KEY,
- * SITE_TXASM_KEY, SITE_JULIEEDWARDS_KEY and SITE_BSW_KEY (absent until the site is connected), and,
+ * SITE_TXASM_KEY, SITE_JULIEEDWARDS_KEY, SITE_BSW_KEY and SITE_INDGAMERS_KEY (absent until the site is connected), and,
  * optionally, MCP_PROBE_KEY, the list-only test key for the daily live check (at least 32 characters;
  * it lists the read tools and runs none, app/lib/mcp/door.ts).
  *
@@ -197,6 +197,9 @@
 		"SITE_JULIEEDWARDS_ORIGIN": "https://julieedwards.info",
 		// BioScience Writers' media library (its pages are code), served by its own Worker at this address. Its key is the
 		// secret SITE_BSW_KEY.
-		"SITE_BSW_ORIGIN": "https://bsw.dustin-edwards.workers.dev"
+		"SITE_BSW_ORIGIN": "https://bsw.dustin-edwards.workers.dev",
+		// Ind[ie] Gamers' devlog posts and game pages, served by its own Worker at this domain. Its key is the secret
+		// SITE_INDGAMERS_KEY.
+		"SITE_INDGAMERS_ORIGIN": "https://indgamers.com"
 	}
 }
