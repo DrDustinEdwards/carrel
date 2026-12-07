@@ -1,0 +1,105 @@
+# THE KILL-MATRIX STUDY (docs/research/), run by hand only (workflow_dispatch): Stryker mutation testing over every file in
+# app/ and workers/, in 24 chunks (CHUNK=i CHUNKS=24, docs/research/mutation/stryker.config.mjs), one job per chunk. No
+# secrets and no deploy: it reads the repository, and uploads each chunk's result (chunk-N.json) and incremental file as
+# artifacts, which docs/research/mutation/report.mjs merges into docs/research/kill-matrix.json.
+#
+# The study runs on its own pinned toolchain, installed in this job's throwaway checkout only: the repository's lockfile
+# and dependencies are never touched. Stryker's vitest runner switches a mutant on with vitest's provide and inject, and
+# under vitest 5.1.2 with the Cloudflare workerd pool that value never reaches the test isolate, so every mutant
+# survives (15 of 15 on app/lib/backup-checks.ts). The versions below are the ones the October 2026 baseline ran on
+# (package.json at 6984c39), where mutants are killed. The nested TypeScript 5.9.3 is because Stryker 9.6.1 calls
+# ts.parseConfigFileTextToJson, which TypeScript 7 no longer has.
+#
+# A chunk takes about an hour on four cores; the job's limit is under GitHub's six. Stryker's incremental file is saved
+# to the cache even when a job fails or times out, so a re-run of the failed chunk resumes where it stopped.
+name: mutation-study
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chunk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk:
+          [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+          ]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+      - name: Install the pinned study toolchain (this checkout only)
+        run: |
+          rm -f package-lock.json
+          sed -i -E 's#("@cloudflare/vitest-plugin": ")[^"]+#\11.2.8#; s#("vitest": ")[^"]+#\14.1.11#; s#("wrangler": ")[^"]+#\14.141.0#' package.json
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund @stryker-mutator/core@9.6.1 @stryker-mutator/vitest-runner@9.6.1
+          cd node_modules/@stryker-mutator/core
+          mkdir -p node_modules/typescript
+          npm pack typescript@5.9.3 --silent
+          tar xzf typescript-5.9.3.tgz -C node_modules/typescript --strip-components=1
+          rm typescript-5.9.3.tgz
+      - name: Restore this chunk's incremental file
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: docs/research/mutation/chunks/chunk-${{ matrix.chunk }}.incremental.json
+          key: mutation-chunk-${{ matrix.chunk }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mutation-chunk-${{ matrix.chunk }}-
+      - name: Run the chunk
+        env:
+          CHUNK: ${{ matrix.chunk }}
+          CHUNKS: 24
+        run: |
+          mkdir -p docs/research/mutation/chunks
+          cat > docs/research/mutation/run.config.mjs <<'EOF'
+          import base from "./stryker.config.mjs";
+          export default { ...base, dryRunTimeoutMinutes: 30 };
+          EOF
+          # Stops a little before the job limit, so the steps below still save and upload.
+          timeout 340m npx stryker run docs/research/mutation/run.config.mjs
+      - name: Save the incremental file
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: docs/research/mutation/chunks/chunk-${{ matrix.chunk }}.incremental.json
+          key: mutation-chunk-${{ matrix.chunk }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: docs/research/mutation/chunks/chunk-${{ matrix.chunk }}*.json
+          if-no-files-found: error
+          retention-days: 30
