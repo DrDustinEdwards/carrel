@@ -53,6 +53,10 @@ export function EditorDialogs({
   // Scheduling on a live post schedules an update; the live post stays until then.
   const scheduleUpdate = data.status === "published";
   const pendingAt = data.pendingUpdate?.publishAt ?? null;
+  // A confirm that sends one intent and has nothing to hand back.
+  const sends = (intent: string, extra?: Record<string, string>) => async () => {
+    await send(intent, extra);
+  };
   return (
     <>
       <DraftConfirms asking={asking} send={send} />
@@ -90,9 +94,7 @@ export function EditorDialogs({
         lead="The text goes back to the site's version for everyone working on it, and every change since the last save is lost, suggestions too. This cannot be undone."
         body={[]}
         action="Discard unsaved changes"
-        perform={async () => {
-          await send("discard", { confirmed: "1" });
-        }}
+        perform={sends("discard", { confirmed: "1" })}
       />
       <ConfirmDialog
         {...asking.props}
@@ -101,9 +103,7 @@ export function EditorDialogs({
         lead="The Doc's text replaces your working draft. This cannot be undone."
         body={[]}
         action="Import and replace"
-        perform={async () => {
-          await send("import-from-docs", { confirmed: "1" });
-        }}
+        perform={sends("import-from-docs", { confirmed: "1" })}
       />
       <ConfirmDialog
         {...asking.props}
@@ -135,9 +135,7 @@ export function EditorDialogs({
         }
         body={[]}
         action="Save to the live post"
-        perform={async () => {
-          await send("save");
-        }}
+        perform={sends("save")}
       />
       <ConfirmDialog
         {...asking.props}
@@ -151,9 +149,7 @@ export function EditorDialogs({
         body={[]}
         action="Cancel the update"
         cancelLabel="Keep the update"
-        perform={async () => {
-          await send("unschedule");
-        }}
+        perform={sends("unschedule")}
       />
       <ScheduleDialog
         returnTo={asking.props.returnTo}
