@@ -159,7 +159,7 @@ const SITES: Record<SiteId, SiteEntry> = {
     // The shape of indgamers' app/lib/carrel/source.ts: YAML front matter, then the Markdown body. The id is the
     // address, /devlog/<id> or /games/<id>, and `kind` (devlog or game) cannot change after the first save.
     newSource: () =>
-      ["---", "kind: devlog", 'title: ""', 'summary: ""', "tags: []", "---", ""].join("\n"),
+      ["---", "kind: devlog", 'title: ""', 'excerpt: ""', "tags: []", "---", ""].join("\n"),
     // No Search Console property until indgamers.com is verified there.
   },
 };
