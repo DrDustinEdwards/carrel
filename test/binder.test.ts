@@ -238,10 +238,9 @@ describe("one commit for many renames", () => {
   it("PLANT: refuses to land on a file that stays, and never forces a branch that moved meanwhile", async () => {
     const gate = gh.files.get(`${SLUG}/${A1}`)!;
     await expect(moveA1(gate.sha, `${SLUG}/${A2}`)).rejects.toBeInstanceOf(GitConflict);
-    gh.raceNextRefMove(
-      async () =>
-        void (await gh.commitElsewhere(`${SLUG}/outline/plan.md`, "# Plan, pushed meanwhile\n")),
-    );
+    gh.raceNextRefMove(async () => {
+      await gh.commitElsewhere(`${SLUG}/outline/plan.md`, "# Plan, pushed meanwhile\n");
+    });
     await expect(moveA1(gate.sha)).rejects.toBeInstanceOf(GitConflict);
     expect(gh.files.get(`${SLUG}/outline/plan.md`)!.source).toBe("# Plan, pushed meanwhile\n");
     expect(gh.files.has(`${SLUG}/${A1}`)).toBe(true);
