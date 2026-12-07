@@ -90,7 +90,9 @@ export function EditorDialogs({
         lead="The text goes back to the site's version for everyone working on it, and every change since the last save is lost, suggestions too. This cannot be undone."
         body={[]}
         action="Discard unsaved changes"
-        perform={async () => void (await send("discard", { confirmed: "1" }))}
+        perform={async () => {
+          await send("discard", { confirmed: "1" });
+        }}
       />
       <ConfirmDialog
         {...asking.props}
@@ -99,7 +101,9 @@ export function EditorDialogs({
         lead="The Doc's text replaces your working draft. This cannot be undone."
         body={[]}
         action="Import and replace"
-        perform={async () => void (await send("import-from-docs", { confirmed: "1" }))}
+        perform={async () => {
+          await send("import-from-docs", { confirmed: "1" });
+        }}
       />
       <ConfirmDialog
         {...asking.props}
@@ -131,7 +135,9 @@ export function EditorDialogs({
         }
         body={[]}
         action="Save to the live post"
-        perform={async () => void (await send("save"))}
+        perform={async () => {
+          await send("save");
+        }}
       />
       <ConfirmDialog
         {...asking.props}
@@ -145,7 +151,9 @@ export function EditorDialogs({
         body={[]}
         action="Cancel the update"
         cancelLabel="Keep the update"
-        perform={async () => void (await send("unschedule"))}
+        perform={async () => {
+          await send("unschedule");
+        }}
       />
       <ScheduleDialog
         returnTo={asking.props.returnTo}
