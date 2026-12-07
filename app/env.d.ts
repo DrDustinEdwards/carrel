@@ -12,6 +12,7 @@ interface CarrelSecrets extends SiteSecrets {
   SITE_TXASM_KEY?: string;
   SITE_JULIEEDWARDS_KEY?: string;
   SITE_BSW_KEY?: string;
+  SITE_INDGAMERS_KEY?: string;
   /** The GitHub App `carrel-writer`, installed on DrDustinEdwards/writing only; the key is the .pem as downloaded. Absent until it exists: books then open read-only from the index. */
   NOVELS_APP_ID?: string;
   NOVELS_APP_PRIVATE_KEY?: string;
