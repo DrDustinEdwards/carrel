@@ -101,7 +101,7 @@
     "hast-util-to-mdast": "10.1.4",
     "hast-util-to-string": "3.0.1",
     "mdast-util-gfm": "3.1.0",
-    "mdast-util-to-markdown": "2.2.5",
+    "mdast-util-to-markdown": "2.2.6",
     "oxfmt": "0.79.0",
     "oxlint": "1.94.0",
     "oxlint-tsgolint": "7.0.2008",
