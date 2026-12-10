@@ -192,7 +192,7 @@
 		// Foxing's Journal, served by its own Worker at this domain. Its key is the secret SITE_FOXING_KEY.
 		"SITE_FOXING_ORIGIN": "https://foxing.app",
 		// txasm's two site pages, served by its own Worker at this domain. Its key is the secret SITE_TXASM_KEY.
-		"SITE_TXASM_ORIGIN": "https://txasm.dustin-edwards.workers.dev",
+		"SITE_TXASM_ORIGIN": "https://txasm.org",
 		// julieedwards.info's sections, served at this domain. Its key is the secret SITE_JULIEEDWARDS_KEY.
 		"SITE_JULIEEDWARDS_ORIGIN": "https://julieedwards.info",
 		// BioScience Writers' media library (its pages are code), served by its own Worker at this address. Its key is the
