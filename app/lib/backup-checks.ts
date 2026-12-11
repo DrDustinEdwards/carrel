@@ -12,7 +12,7 @@
 
 import type { DumpResult } from "@dustinedwards/d1-dump";
 
-/** The cron expression that runs the nightly dump; the other cron in wrangler.jsonc.example runs the rest. */
+/** The cron expression that runs the nightly dump; the other cron in cloudflare.config.ts runs the rest. */
 export const BACKUP_CRON = "17 3 * * *";
 
 /**

@@ -9,6 +9,7 @@
 // A save takes the room's text at that moment, never the browser's, checked against the room's version. After the write the
 // room is told the new version, and everyone who had a hand in the text goes into the authorship record.
 
+import { docRoomOf } from "~/lib/bindings.server";
 import { viewerRequest, type ReplaceInput } from "@dustinedwards/site-runtime/doc-room";
 import { getServerByName } from "partyserver";
 import { chunked, inList, rowsPerInsert } from "@dustinedwards/site-runtime/d1";
@@ -26,7 +27,7 @@ import { roomName, roomViewer } from "~/lib/editor/room-protocol";
 type Where = { id: number; role: Role };
 
 function stub(env: Pick<Env, "DOC_ROOM">, projectId: number, itemId: string) {
-  return getServerByName(env.DOC_ROOM, roomName(projectId, itemId));
+  return getServerByName(docRoomOf(env), roomName(projectId, itemId));
 }
 
 export type OpenRoom = {

@@ -192,7 +192,7 @@ export async function handleMcp(
   });
 }
 
-/** Where Carrel's pages live, for links in email: the browser door, never the AI door. CARREL_ORIGIN is read loosely because an older wrangler.jsonc lacks it. */
+/** Where Carrel's pages live, for links in email: the browser door, never the AI door. CARREL_ORIGIN is read loosely because an older config lacks it. */
 export function carrelOrigin(env: Env): string {
   const configured = (env as { CARREL_ORIGIN?: string }).CARREL_ORIGIN?.trim();
   return (configured || "https://desk.dustinedwards.info").replace(/\/+$/, "");

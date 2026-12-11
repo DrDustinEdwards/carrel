@@ -1,3 +1,4 @@
+import { cronLockOf, cronTickerOf } from "~/lib/bindings.server";
 import { markdownCopies } from "@drdustinedwards/site-helpers/markdown-copy";
 import { withAdminIdle } from "@dustinedwards/site-runtime/access";
 import { exportAuditLog } from "@dustinedwards/site-runtime/audit-log";
@@ -249,13 +250,13 @@ async function scheduled(
   env: Env,
   ctx: ExecutionContext,
 ): Promise<void> {
-  await ensureTickerArmed(env.CRON_TICKER, TICKER_NAME);
+  await ensureTickerArmed(cronTickerOf(env), TICKER_NAME);
   const jobs = CRON_JOBS[controller.cron];
   if (!jobs) {
     logEvent("cron_unknown_trigger", { cron: controller.cron }, { level: "error" });
     throw new Error(`No jobs for the cron trigger ${controller.cron}.`);
   }
-  await runJobs(env.DB, withWork(jobs, env, ctx), { lock: env.CRON_LOCK });
+  await runJobs(env.DB, withWork(jobs, env, ctx), { lock: cronLockOf(env) });
 }
 
 // Prelum's markdownCopies: the two public pages (the home page and the accessibility statement) have a Markdown copy at

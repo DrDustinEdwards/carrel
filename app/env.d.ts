@@ -1,4 +1,4 @@
-// Secrets are not in wrangler.jsonc, so `wrangler types` cannot see them. Declared on both the global Env and
+// Secrets are not in cloudflare.config.ts, so `cf workers types` cannot see them. Declared on both the global Env and
 // Cloudflare.Env, because the generated global does not extend the other. Only Carrel's own: the rest are
 // site-runtime's SiteSecrets.
 type SiteSecrets = import("@dustinedwards/site-runtime/worker").SiteSecrets;
@@ -19,7 +19,7 @@ interface CarrelSecrets extends SiteSecrets {
   /** The AI door's upstream login, the Access for SaaS (OIDC) application's client id and secret. /authorize answers 503 until both are set. */
   ACCESS_SAAS_CLIENT_ID?: string;
   ACCESS_SAAS_CLIENT_SECRET?: string;
-  /** Grants and tokens for the AI door's OAuth provider (@cloudflare/workers-oauth-provider); declared here too so an older wrangler.jsonc still types. */
+  /** Grants and tokens for the AI door's OAuth provider (@cloudflare/workers-oauth-provider); declared here too so an older config still types. */
   OAUTH_KV: KVNamespace;
   /** The service account's JSON key file, whole: it reads the manuscripts folder's metadata and Search Console, and nothing else. */
   GOOGLE_SA_KEY?: string;

@@ -15,7 +15,7 @@ import { BACKUP_CRON, BACKUP_OPTIONS, EXCLUDED_TABLES, REQUIRED_TABLES } from "~
 import { runBackup } from "~/lib/backup.server";
 import { ALL_JOBS, CRON_JOBS } from "~/lib/cron-schedule";
 import { operatorAnswer } from "~/lib/operator.server";
-import example from "../wrangler.jsonc.example?raw";
+import example from "../cloudflare.config.ts?raw";
 
 import { addPerson, resetDb, testEnv } from "./env";
 
@@ -116,9 +116,11 @@ describe("the nightly dump", () => {
   it("the nightly cron in the Worker config is the one the handler runs the dump on, and every trigger has its jobs", () => {
     expect(example).toContain(`"${BACKUP_CRON}"`);
     expect(CRON_JOBS[BACKUP_CRON]?.map((j) => j.name)).toContain("backup");
-    const crons = JSON.parse(/"crons":\s*(\[[^\]]*\])/.exec(example)?.[1] ?? "[]") as string[];
+    const crons = [...example.matchAll(/triggers\.scheduled\(\{ schedule: "([^"]+)" \}\)/g)].map(
+      (m) => m[1],
+    );
     expect(crons.length).toBeGreaterThan(1);
     expect(Object.keys(CRON_JOBS).sort()).toEqual([...crons].sort());
-    expect(example).toMatch(/"binding": "BACKUPS",\s*"bucket_name": "carrel-backups"/);
+    expect(example).toMatch(/BACKUPS: bindings\.r2\(\{ name: "carrel-backups" \}\)/);
   });
 });

@@ -25,7 +25,7 @@ Current state is `carrel/core.md` in Capsid.
 ## Develop
 
 ```sh
-npm install                  # also creates wrangler.jsonc from the example
+npm install                  # also writes the Worker types (.cloudflare/types) from cloudflare.config.ts
 npm run db:migrate:local
 npm run seed:owner -- you@example.com "Your Name"
 npm test                     # Vitest in workerd with local D1
@@ -52,17 +52,17 @@ The tests never reach the network. Site tests run Carrel's code against site-api
 
 ## Deploy order (Carrel is never public)
 
-1. `npx wrangler d1 create carrel`, put the id in `wrangler.jsonc`, `npm run db:migrate:remote`, then `wrangler secret put ADMIN_EMAIL` (the Owner) and, if any, `CO_OWNER_EMAILS` (comma-separated).
-2. `npm run deploy` with no route: `workers_dev` and `preview_urls` are false, so nothing reaches the Worker yet.
+1. `npx cf d1 create carrel`, set the id as `CARREL_D1_DATABASE_ID` (and the OAuth KV id as `CARREL_KV_OAUTH_ID`), `npm run db:migrate:remote`, then `cf workers secrets` for `ADMIN_EMAIL` (the Owner) and, if any, `CO_OWNER_EMAILS` (comma-separated).
+2. A deploy before the Access application exists has no custom domain: `workersDev` is off, so nothing reaches the Worker yet.
 3. Make a hostname Access application for `desk.dustinedwards.info` (not Worker-level Access, which refuses the WebSockets the co-editing rooms need: docs/coediting.md) and `Get-Clipboard | npx wrangler secret put ACCESS_AUD` with its AUD tag.
-4. Uncomment `routes` in `wrangler.jsonc` and deploy again to add `desk.dustinedwards.info`.
+4. Deploy again, as CI does (`npm run deploy`, which sets `CARREL_DEPLOY=1`), to add the custom domains `desk.dustinedwards.info` and `carrel-mcp.dustinedwards.info`.
 5. From then on a merge to main deploys itself, migrations first: see `docs/auto-deploy.md`.
 
 ## Connecting a site
 
 A project is a site when its `site` column names an entry in `app/lib/sites.server.ts`. Migration `0002` creates the dustinedwards.info project, `0014` the germomics one, `0016` the Foxhound and Foxing ones, `0017` the txasm and julieedwards.info ones `0029` the BioScience Writers one and `0053` the Ind[ie] Gamers one.
 
-Each site's origin is a var in `wrangler.jsonc.example` (`SITE_DUSTINEDWARDS_ORIGIN`, `SITE_GERMOMICS_ORIGIN`, `SITE_FOXHOUND_ORIGIN`, `SITE_FOXING_ORIGIN`, `SITE_TXASM_ORIGIN`, `SITE_JULIEEDWARDS_ORIGIN`, `SITE_BSW_ORIGIN`, `SITE_INDGAMERS_ORIGIN`), exactly the domain the site's own job confirmed its Worker serves. Its key is a secret, the same value the site holds:
+Each site's origin is a var in `cloudflare.config.ts` (`SITE_DUSTINEDWARDS_ORIGIN`, `SITE_GERMOMICS_ORIGIN`, `SITE_FOXHOUND_ORIGIN`, `SITE_FOXING_ORIGIN`, `SITE_TXASM_ORIGIN`, `SITE_JULIEEDWARDS_ORIGIN`, `SITE_BSW_ORIGIN`, `SITE_INDGAMERS_ORIGIN`), exactly the domain the site's own job confirmed its Worker serves. Its key is a secret, the same value the site holds:
 
 ```powershell
 Get-Clipboard | npx wrangler secret put SITE_DUSTINEDWARDS_KEY

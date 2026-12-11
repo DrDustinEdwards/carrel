@@ -16,12 +16,11 @@ The `deploy` job in `.github/workflows/ci.yml` calls devkit's shared workflow, `
 `deploy`, with Carrel's guard first. The `pre-deploy` input runs `scripts/deploy.mjs --prepare`, and every step stops the run on a nonzero exit:
 
 1. Check `CARREL_D1_DATABASE_ID`, `CARREL_KV_OAUTH_ID` and `CARREL_ALERT_EMAIL` are set and not placeholders.
-2. Render `wrangler.jsonc` from `wrangler.jsonc.example` (real ids and email, both custom-domain routes on). It refuses to overwrite a `wrangler.jsonc` that is not the placeholder copy.
-3. Check the ids against the account: the D1 database named `carrel` and the one KV namespace titled `carrel-desk-oauth` (or, until Dustin renames it, its old title `carrel-oauth`) must have exactly those ids.
-4. Build.
-5. `devkit-migrations drizzle --apply carrel` (devkit's shared step): it applies the pending migrations that only add, after reading the D1 Time Travel bookmark, and then the database must have none pending. A drop, rename, row delete or `-- contract:` migration is refused with the command to run it by hand, so it waits for Dustin.
+2. Check the ids against the account: the D1 database named `carrel` and the one KV namespace titled `carrel-desk-oauth` (or, until Dustin renames it, its old title `carrel-oauth`) must have exactly those ids.
+3. Build, with `CARREL_DEPLOY=1`, which makes `cloudflare.config.ts` take the real ids and email from those variables and turn both custom domains on. The build's own config is read back to confirm all of it.
+4. `devkit-migrations drizzle --apply carrel --cf` (devkit's shared step): it applies the pending migrations that only add, after reading the D1 Time Travel bookmark, and then the database must have none pending. A drop, rename, row delete or `-- contract:` migration is refused with the command to run it by hand, so it waits for Dustin.
 
-Then devkit's workflow runs `wrangler deploy --name carrel-desk --var DEPLOY_SHA:<commit>` on the build step 4 left, with its own pinned wrangler.
+Then devkit's workflow runs `cf deploy --prebuilt` on the build step 3 left (the build read the commit for `DEPLOY_SHA` from `GITHUB_SHA`), with the repository's own cf. It deploys at once, with no gradual rollout, because Cloudflare does not offer one for a Worker that declares Durable Objects in `exports`.
 
 `live gate`. It polls `https://carrel-mcp.dustinedwards.info/health`, the same `/health` the browser host serves behind Access, until its `sha` is the commit just deployed. Then it runs `scripts/verify-live.mjs`, which needs no secret and no install:
 
@@ -47,7 +46,7 @@ GitHub repository, Settings, Secrets and variables, Actions:
 
 Token (Cloudflare dashboard, Manage Account, Account API tokens): the "Edit Cloudflare Workers" template plus Account, D1, Edit, scoped to this one account and the dustinedwards.info zone. The KV list in step 3 is covered by the template's Workers KV Storage permission, and `wrangler rollback` by Workers Scripts, Edit.
 
-`npm run deploy:ci` still runs `scripts/deploy.mjs` without `--prepare`, which deploys at the end with the repository's own wrangler, for a deploy by hand from a machine that has the variables.
+`npm run deploy` runs `scripts/deploy.mjs` without `--prepare`, which deploys at the end with the repository's own cf, for a deploy by hand from a machine that has the variables.
 
 ## Record of hand-run migration 0034
 

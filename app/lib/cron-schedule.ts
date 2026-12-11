@@ -1,6 +1,6 @@
 // Which jobs each cron trigger runs, how often, and how long each may take (site-runtime's ./cron). workers/app.ts gives
 // each name its work; /health's cron check (health.server.ts) reads this same list, so a job that never ran, such as one
-// under a misspelt trigger, warns. Every trigger in wrangler.jsonc.example has a list here (test/backup.test.ts), and a
+// under a misspelt trigger, warns. Every trigger in cloudflare.config.ts has a list here (test/backup.test.ts), and a
 // trigger with none is logged and fails the invocation rather than running nothing in silence.
 
 import { BACKUP_CRON } from "~/lib/backup-checks";

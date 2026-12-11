@@ -1,9 +1,9 @@
-// Proves scripts/deploy.mjs never puts code live after a failed step. A stub stands in for wrangler
-// and for the build; each case runs the real script in a scratch copy of the config template and
-// asserts on the stub's call log and the exit code.
+// Proves scripts/deploy.mjs never puts code live after a failed step. A stub stands in for wrangler's account
+// listings, for cf and for the build; each case runs the real script in a scratch project and asserts on the stub's
+// call log and the exit code. One case reads the real cloudflare.config.ts with the deploy's environment.
 
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,9 +29,13 @@ if (args[0] === "d1" && args[1] === "list") {
   const kv = [{ id: e.STUB_KV_ID, title: e.STUB_KV_TITLE || "carrel-desk-oauth" }, { id: "y", title: "OAUTH_KV" }];
   if (e.STUB_KV_SECOND) kv.push({ id: e.STUB_KV_SECOND, title: "carrel-oauth" });
   console.log(JSON.stringify(kv));
-} else if (args[0] === "deploy") {
-  if (e.STUB_FAIL === "deploy") process.exit(1);
 }
+`;
+const cfStub = `
+const { appendFileSync } = require("node:fs");
+const args = process.argv.slice(2);
+appendFileSync(process.env.STUB_LOG, "cf " + args.join(" ") + "\\n");
+if (args[0] === "deploy" && process.env.STUB_FAIL === "deploy") process.exit(1);
 `;
 // devkit-migrations --apply: it exits nonzero when it refuses a migration, an apply fails or one is still pending.
 const migrationsStub = `
@@ -49,25 +53,24 @@ require("node:fs").appendFileSync(process.env.STUB_LOG, "headers\\n");
 
 const dir = mkdtempSync(join(tmpdir(), "carrel-deploy-"));
 writeFileSync(join(dir, "wrangler-stub.cjs"), wranglerStub);
+writeFileSync(join(dir, "cf-stub.cjs"), cfStub);
 writeFileSync(join(dir, "build-stub.cjs"), buildStub);
 writeFileSync(join(dir, "headers-stub.cjs"), headersStub);
 writeFileSync(join(dir, "migrations-stub.cjs"), migrationsStub);
 
 /**
- * Runs deploy.mjs in a fresh scratch project. Returns the exit code, the calls made and the config.
- * @param {Record<string, string>} env @param {{ realConfig?: boolean, args?: string[] }} [opts]
+ * Runs deploy.mjs in a fresh scratch project. Returns the exit code and the calls made.
+ * @param {Record<string, string>} env @param {{ args?: string[] }} [opts]
  */
-function attempt(env, { realConfig = false, args = [] } = {}) {
+function attempt(env, { args = [] } = {}) {
   const proj = mkdtempSync(join(dir, "proj-"));
-  copyFileSync(join(repo, "wrangler.jsonc.example"), join(proj, "wrangler.jsonc.example"));
-  copyFileSync(join(repo, "wrangler.jsonc.example"), join(proj, "wrangler.jsonc"));
-  if (realConfig) writeFileSync(join(proj, "wrangler.jsonc"), "{ /* a real config */ }\n");
   const log = join(proj, "calls.log");
   const result = spawnSync(process.execPath, [join(repo, "scripts", "deploy.mjs"), ...args], {
     env: {
       PATH: process.env.PATH,
       CARREL_ROOT: proj,
       WRANGLER_ENTRY: join(dir, "wrangler-stub.cjs"),
+      CF_ENTRY: join(dir, "cf-stub.cjs"),
       BUILD_ENTRY: join(dir, "build-stub.cjs"),
       HEADERS_ENTRY: join(dir, "headers-stub.cjs"),
       MIGRATIONS_ENTRY: join(dir, "migrations-stub.cjs"),
@@ -83,7 +86,6 @@ function attempt(env, { realConfig = false, args = [] } = {}) {
     code: result.status,
     calls,
     stderr: result.stderr,
-    config: readFileSync(join(proj, "wrangler.jsonc"), "utf8"),
   };
 }
 
@@ -96,14 +98,14 @@ function expect(name, ok, detail) {
 }
 /** @typedef {{ calls: string[] }} Run */
 /** @param {Run} r */
-const deployed = (r) => r.calls.some((c) => c.startsWith("wrangler deploy"));
+const deployed = (r) => r.calls.some((c) => c.startsWith("cf deploy"));
 /** @param {Run} r @param {string} prefix */
 const idx = (r, prefix) => r.calls.findIndex((c) => c.startsWith(prefix));
 
 {
   const r = attempt(GOOD);
-  const m = idx(r, "migrations drizzle --apply carrel");
-  const d = idx(r, "wrangler deploy");
+  const m = idx(r, "migrations drizzle --apply carrel --cf");
+  const d = idx(r, "cf deploy --prebuilt --mode production");
   expect("success: exits 0", r.code === 0, `exit ${r.code}: ${r.stderr}`);
   expect("success: migrations apply runs, then deploy", m >= 0 && d > m, JSON.stringify(r.calls));
   expect(
@@ -111,26 +113,11 @@ const idx = (r, prefix) => r.calls.findIndex((c) => c.startsWith(prefix));
     idx(r, "build") >= 0 && idx(r, "build") < m,
     JSON.stringify(r.calls),
   );
-  expect(
-    "success: rendered config has the real ids, email, both routes, the BACKUPS bucket and the nightly cron",
-    r.config.includes(D1) &&
-      r.config.includes(KV) &&
-      r.config.includes('"ALERT_EMAIL": "owner@test.invalid"') &&
-      r.config.includes('"GOOGLE_MANUSCRIPTS_FOLDER_ID": "1AbCdEfGhIjKlMnOpQrStUvWxYz012345"') &&
-      /^\s*"routes": \[/m.test(r.config) &&
-      r.config.includes('"pattern": "carrel-mcp.dustinedwards.info"') &&
-      // The nightly dump's bucket binding and its cron ride the same render.
-      /"binding": "BACKUPS",\s*"bucket_name": "carrel-backups"/.test(r.config) &&
-      r.config.includes('"17 3 * * *"') &&
-      !r.config.includes("00000000") &&
-      !r.config.includes("example.com"),
-    r.config.slice(0, 400),
-  );
 }
 {
   // CI's pre-deploy guard: every step, then stop. devkit's workflow deploys the build it leaves.
   const r = attempt(GOOD, { args: ["--prepare"] });
-  const m = idx(r, "migrations drizzle --apply carrel");
+  const m = idx(r, "migrations drizzle --apply carrel --cf");
   expect(
     "--prepare: exits 0 after the migrations, and never deploys",
     r.code === 0 && m >= 0 && !deployed(r),
@@ -138,7 +125,7 @@ const idx = (r, prefix) => r.calls.findIndex((c) => c.startsWith(prefix));
   );
   expect(
     "--prepare: builds and applies migrations first",
-    idx(r, "build") >= 0 && idx(r, "migrations drizzle --apply carrel") > idx(r, "build"),
+    idx(r, "build") >= 0 && idx(r, "migrations drizzle --apply carrel --cf") > idx(r, "build"),
     JSON.stringify(r.calls),
   );
 }
@@ -170,7 +157,7 @@ const refusals = [
 for (const [label, env] of refusals) {
   const r = attempt(env);
   expect(
-    `${label}: refuses before any wrangler call`,
+    `${label}: refuses before any call`,
     r.code !== 0 && r.calls.length === 0,
     `exit ${r.code} ${JSON.stringify(r.calls)}`,
   );
@@ -208,11 +195,34 @@ for (const [label, env] of refusals) {
   );
 }
 {
-  const r = attempt(GOOD, { realConfig: true });
+  // What the build bakes in: the config read with the deploy's environment, then without it.
+  const probe = `const c = (await import("./cloudflare.config.ts")).default.worker; console.log(JSON.stringify({ domains: c.domains, d1: c.env.DB.id, kv: c.env.OAUTH_KV.id, mail: c.env.ALERT_EMAIL.value, folder: c.env.GOOGLE_MANUSCRIPTS_FOLDER_ID.value, crons: c.triggers.map((t) => t.schedule), backups: c.env.BACKUPS.name }))`;
+  /** @param {Record<string, string>} env */
+  const read = (env) => {
+    const out = spawnSync(
+      process.execPath,
+      ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", probe],
+      { cwd: repo, env: { PATH: process.env.PATH, ...env }, encoding: "utf8" },
+    );
+    return out.status === 0 ? JSON.parse(out.stdout) : { error: out.stderr };
+  };
+  const live = read({ ...GOOD, CARREL_DEPLOY: "1" });
   expect(
-    "an existing real config is never overwritten",
-    r.code !== 0 && r.config.includes("a real config") && r.calls.length === 0,
-    `exit ${r.code}`,
+    "the deploy's config has the real ids, email, folder, both domains, the BACKUPS bucket and the nightly cron",
+    live.d1 === D1 &&
+      live.kv === KV &&
+      live.mail === "owner@test.invalid" &&
+      live.folder === GOOD.CARREL_MANUSCRIPTS_FOLDER_ID &&
+      live.domains?.join() === "desk.dustinedwards.info,carrel-mcp.dustinedwards.info" &&
+      live.backups === "carrel-backups" &&
+      live.crons?.includes("17 3 * * *"),
+    JSON.stringify(live),
+  );
+  const local = read({});
+  expect(
+    "a local build has placeholders and no custom domain",
+    local.d1 === "00000000-0000-0000-0000-000000000000" && local.domains?.length === 0,
+    JSON.stringify(local),
   );
 }
 

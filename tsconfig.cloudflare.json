@@ -7,7 +7,9 @@
     "test/**/*",
     "scripts/lib/**/*",
     "www/security.mjs",
-    "worker-configuration.d.ts"
+    "worker-configuration.d.ts",
+    "cloudflare.config.ts",
+    ".cloudflare/types"
   ],
   "compilerOptions": {
     "composite": true,
