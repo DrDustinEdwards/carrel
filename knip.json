@@ -2,6 +2,8 @@
   "$schema": "https://unpkg.com/knip@6.39.0/schema.json",
   "entry": [
     "scripts/*.mjs",
+    // The Worker config the Vite plugin and cf read by name; nothing imports it.
+    "cloudflare.config.ts",
     "www/worker.mjs",
     "test/**/*.test.ts",
     "test/entry.ts",
