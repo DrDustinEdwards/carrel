@@ -19,8 +19,7 @@ worker-configuration.d.ts
 # Test coverage the code-map workflow writes.
 coverage/
 
-# The real Worker config carries the live D1 id; the example is committed.
-/wrangler.jsonc
+# The Cloudflare plugin's build output; the config it carries holds the live D1 id.
 .cloudflare/
 
 # The site content CI checks out for check:roundtrip; never committed.

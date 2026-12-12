@@ -1,7 +1,6 @@
 /// <reference types="node" />
 /**
- * Worker configuration for Carrel (cf 1, @cloudflare/vite-plugin 2). It replaces wrangler.jsonc.example and the
- * gitignored wrangler.jsonc that scripts/deploy.mjs used to render from it.
+ * Worker configuration for Carrel (cf 1, @cloudflare/vite-plugin 2). scripts/deploy.mjs builds it with the real ids from the environment.
  *
  * The live ids and the alert email stay out of git: this file reads them from the environment, and the placeholders below
  * stand in when they are not set (a local build, the tests). scripts/deploy.mjs refuses to go on unless the real ones are
