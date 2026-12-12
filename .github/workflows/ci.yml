@@ -126,10 +126,10 @@ jobs:
 
   # THE DEPLOY, VERIFIED LIVE AND ROLLED BACK ON A REFUSAL: devkit's shared workflow (worker-deploy.yml),
   # pinned to the full sha of its tag. Its `deploy` job runs Carrel's own guard first,
-  # `scripts/deploy.mjs --prepare` (render the config, check the ids against the account, build, apply
+  # `scripts/deploy.mjs --prepare` (check the ids against the account, build with cloudflare.config.ts, apply
   # the pending D1 migrations that only add with devkit-migrations --apply, which refuses a drop, rename or
   # row delete for a hand run and confirms none is pending; any failure stops the run before the deploy), then
-  # deploys the build with DEPLOY_SHA set to this commit. Its `live gate` job polls the AI door's /health,
+  # ships the build with cf, whose config reads this commit for DEPLOY_SHA. Its `live gate` job polls the AI door's /health,
   # the one Carrel host outside Access, until it names this commit, runs scripts/verify-live.mjs, and on a
   # refusal runs "Roll back the deploy this run shipped". With `d1-database`, the job first reads D1's Time Travel bookmark
   # and writes it, with the restore command, to its summary, so a bad migration is one restore to undo. A rollback swaps code and bindings only and
@@ -149,6 +149,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@51e59e3c0f818b3a454c280d987d35d83c4bd8ee # v0.76.2
     with:
+      cf: true
       worker-name: carrel-desk
       # site-runtime withAdminIdle's key and audit-log's signing key (0.85), minted once by the deploy and never shown (devkit "generated-secrets").
       generated-secrets: ADMIN_IDLE_SECRET AUDIT_SIGNING_KEY
@@ -167,12 +168,10 @@ jobs:
         CARREL_ALERT_EMAIL='${{ vars.CARREL_ALERT_EMAIL }}'
         CARREL_MANUSCRIPTS_FOLDER_ID='${{ vars.CARREL_MANUSCRIPTS_FOLDER_ID }}'
         node scripts/deploy.mjs --prepare
-      sha-var: DEPLOY_SHA
-      # Gradual rollout (D4): the new version takes 10% of traffic for 10 minutes before the live gate judges it and it
-      # takes all traffic; a refused one is rolled back to the version it shared traffic with. A deploy that adds a Durable Object
-      # migration (wrangler.jsonc) sets gradual-percent to 0 for that deploy.
-      gradual-percent: 10
-      gradual-minutes: 10
+      # No gradual rollout (devkit D4): Cloudflare's docs list it as unsupported for a Worker that declares Durable Objects in
+      # `exports` (cloudflare.config.ts), so the new version takes all traffic at once, the live gate judges it, and a refused
+      # one is rolled back to the version it replaced.
+      gradual-percent: 0
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
