@@ -1,6 +1,6 @@
 // The dev config for `npm run check:conformance`. NEVER DEPLOYED: it has no routes, no account, and a
 // local-only D1 and KV. It exists so the gate runs the real protocol layer and the real AI door under
-// `wrangler dev` without depending on the gitignored wrangler.jsonc. The entry is passed positionally
+// `wrangler dev` without depending on the app's own config. The entry is passed positionally
 // by the script: entry.ts (the protocol) or auth-entry.ts (the door).
 {
 	"$schema": "../../node_modules/wrangler/config-schema.json",
@@ -19,7 +19,7 @@
 		}
 	],
 	"kv_namespaces": [{ "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }],
-	// The door's limiter and the tool-call log, as wrangler.jsonc.example; each entry exports both classes.
+	// The door's limiter and the tool-call log, as cloudflare.config.ts; each entry exports both classes.
 	"durable_objects": {
 		"bindings": [
 			{ "name": "MCP_RATE_LIMIT", "class_name": "RateLimiter" },
