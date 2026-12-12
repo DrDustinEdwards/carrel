@@ -27,7 +27,7 @@ export default defineConfig({
           env: {
             DB: bindings.d1({
               name: "carrel-harness",
-              id: "00000000-0000-0000-0000-000000000000",
+              id: "00000000-0000-4000-8000-000000000000",
             }),
             DOC_ROOM: bindings.durableObject({ worker: "carrel-harness", exportName: "DocRoom" }),
             ACCESS_TEAM_DOMAIN: bindings.text<string>("https://harness.cloudflareaccess.com"),
