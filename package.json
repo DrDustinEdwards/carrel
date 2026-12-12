@@ -21,7 +21,7 @@
     "check:secrets": "devkit-secrets",
     "check:destructive": "devkit-destructive",
     "check:plants": "node scripts/plant-gates.mjs",
-    "check:bloat": "devkit-no-bloat && npm run build && devkit-route-weight",
+    "check:bloat": "devkit-no-bloat && npm run build && devkit-route-weight --client .cloudflare/output/v1/workers/default/assets",
     "check:roundtrip": "capsomer-roundtrip",
     "check:console": "devkit-console",
     "check:migrations": "devkit-migrations drizzle --min 29",
