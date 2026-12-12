@@ -149,7 +149,7 @@ const idx = (r, prefix) => r.calls.findIndex((c) => c.startsWith(prefix));
 /** @type {[string, Record<string, string>][]} */
 const refusals = [
   ["no variables", {}],
-  ["placeholder D1 id", { ...GOOD, CARREL_D1_DATABASE_ID: "00000000-0000-0000-0000-000000000000" }],
+  ["placeholder D1 id", { ...GOOD, CARREL_D1_DATABASE_ID: "00000000-0000-4000-8000-000000000000" }],
   ["placeholder KV id", { ...GOOD, CARREL_KV_OAUTH_ID: "00000000000000000000000000000000" }],
   ["placeholder email", { ...GOOD, CARREL_ALERT_EMAIL: "alerts@example.com" }],
   ["folder id that is not an id", { ...GOOD, CARREL_MANUSCRIPTS_FOLDER_ID: "not an id!" }],
@@ -221,7 +221,7 @@ for (const [label, env] of refusals) {
   const local = read({});
   expect(
     "a local build has placeholders and no custom domain",
-    local.d1 === "00000000-0000-0000-0000-000000000000" && local.domains?.length === 0,
+    local.d1 === "00000000-0000-4000-8000-000000000000" && local.domains?.length === 0,
     JSON.stringify(local),
   );
 }

@@ -25,7 +25,7 @@
     "check:roundtrip": "capsomer-roundtrip",
     "check:console": "devkit-console",
     "check:migrations": "devkit-migrations drizzle --min 29",
-    "db:migrate:local": "cf d1 migrations apply 00000000-0000-0000-0000-000000000000 --local --dir drizzle",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local --dir drizzle",
     "db:migrate:remote": "node scripts/migrate-remote.mjs",
     "seed:owner": "node scripts/seed-owner.mjs",
     "import:docx": "node scripts/import-docx.mjs",

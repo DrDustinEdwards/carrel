@@ -33,7 +33,7 @@ try {
   // cf names a database by id: the live one is in CARREL_D1_DATABASE_ID, the local one is the config's placeholder.
   const id = remote
     ? (process.env.CARREL_D1_DATABASE_ID ?? "")
-    : "00000000-0000-0000-0000-000000000000";
+    : "00000000-0000-4000-8000-000000000000";
   if (!id) {
     console.error("seed-owner: --remote needs CARREL_D1_DATABASE_ID.");
     process.exit(1);
