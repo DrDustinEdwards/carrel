@@ -20,7 +20,6 @@ worker-configuration.d.ts
 coverage/
 
 # The real Worker config carries the live D1 id; the example is committed.
-/wrangler.jsonc
 .cloudflare/
 
 # The site content CI checks out for check:roundtrip; never committed.
