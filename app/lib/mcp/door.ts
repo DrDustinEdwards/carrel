@@ -23,6 +23,7 @@
 //   /reports/signed-in-security.json  Desk's signed-in pages graded in-process (signed-in-crawl.server.ts), public
 //   anything else                 404
 
+import { mcpRateLimitOf } from "~/lib/bindings.server";
 import OAuthProvider, { type OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { recordAudit } from "@dustinedwards/site-runtime/audit-log";
 import { logEvent, OWASP_EVENTS } from "@dustinedwards/site-runtime/log";
@@ -73,7 +74,7 @@ type DoorProps = {
 
 type DoorEnv = Env & { OAUTH_PROVIDER: OAuthHelpers };
 
-/** The AI door's origin, read loosely like CARREL_ORIGIN because an older wrangler.jsonc lacks CARREL_MCP_ORIGIN. */
+/** The AI door's origin, read loosely like CARREL_ORIGIN because an older config lacks CARREL_MCP_ORIGIN. */
 export function mcpOrigin(env: Env): string {
   const configured = (env as { CARREL_MCP_ORIGIN?: string }).CARREL_MCP_ORIGIN?.trim();
   return (configured || "https://carrel-mcp.dustinedwards.info").replace(/\/+$/, "");
@@ -96,7 +97,7 @@ const PRIVATE_HEADERS: Record<string, string> = {
  * closed, and a refused request is a row in the call log.
  */
 async function rateLimited(env: Env, personId: number, caller: string): Promise<Response | null> {
-  const { allowed, retryAfter } = await checkRateLimit(env.MCP_RATE_LIMIT, `person:${personId}`);
+  const { allowed, retryAfter } = await checkRateLimit(mcpRateLimitOf(env), `person:${personId}`);
   if (allowed) return null;
   logEvent(OWASP_EVENTS.rateLimitExceeded, { door: "ai", personId, retryAfter }, { level: "warn" });
   await recordAudit(env, {
@@ -276,7 +277,7 @@ function providerFor(env: Env): OAuthProvider<Env> {
       },
       // CIMD first. claude.ai, Claude Code and ChatGPT send their client_id as a metadata URL and
       // never register (measured in dustinedwards-mcp). Needs global_fetch_strictly_public
-      // in wrangler.jsonc.
+      // in cloudflare.config.ts.
       clientIdMetadataDocumentEnabled: true,
       // Tightened registration beside it, for Grok and Gemini (rule 13): exact callbacks only, rate
       // limited in aiDoor before it gets here. The provider itself refuses any grant but code and refresh.
@@ -320,7 +321,7 @@ export async function aiDoor(request: Request, env: Env, ctx: ExecutionContext):
     // runs none, and never reaches a person. Without the key, nothing changes.
     const probed = await probeDoor(request, env, {
       server: MCP_SERVER,
-      limiter: env.MCP_RATE_LIMIT,
+      limiter: mcpRateLimitOf(env),
       serve: (req, caller) => servePrivate(req, env, ctx, { probe: caller }),
     });
     if (probed) return probed;

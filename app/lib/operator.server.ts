@@ -3,6 +3,7 @@
 // gives it, so a hand run goes through the path its trigger runs, under the job's own timeout, and lands in cron_runs
 // where /health's cron check sees it. `{ backup: true }` runs the jobs marked backup.
 
+import { cronLockOf, mcpRateLimitOf } from "~/lib/bindings.server";
 import { runJobTool, type CronJob } from "@dustinedwards/site-runtime/cron";
 import { operatorResponse } from "@dustinedwards/site-runtime/operator";
 import { backupStatus } from "~/lib/backup.server";
@@ -18,7 +19,7 @@ export function operatorAnswer(
 ): Promise<Response> {
   return operatorResponse(request, {
     token: env.OPERATOR_TOKEN,
-    limiter: env.MCP_RATE_LIMIT,
+    limiter: mcpRateLimitOf(env),
     tools: {
       backup_status: {
         description:
@@ -26,7 +27,7 @@ export function operatorAnswer(
           "completed, and a warning when any is past 26 hours. The same read as /health's backup field.",
         run: () => backupStatus(env),
       },
-      run_job: runJobTool(env.DB, jobs, { lock: env.CRON_LOCK }),
+      run_job: runJobTool(env.DB, jobs, { lock: cronLockOf(env) }),
     },
   });
 }

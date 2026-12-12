@@ -15,7 +15,7 @@
 # plants run), the schema the tests and the conformance Workers migrate (drizzle/), the conformance Workers
 # (test/conformance/, .conformance.json), the versions of TypeScript, Vite, vitest and devkit's conformance runner
 # (package.json, package-lock.json), and every config the gates read (tsconfig*.json, vite.config.ts,
-# vitest.config.ts, react-router.config.ts, wrangler.jsonc.example, all at the root). Rather than name those, the job
+# vitest.config.ts, react-router.config.ts, cloudflare.config.ts, all at the root). Rather than name those, the job
 # names what cannot matter and runs on everything else (scripts/ci-scope.sh), so a gate script or a config file added
 # later in a new file, or a new directory, runs it with nobody updating a list. Skipped only when every changed file is
 # in docs/, .claude/, www/ (the public site, its own Worker), public/ (static files the build copies), .github/ other

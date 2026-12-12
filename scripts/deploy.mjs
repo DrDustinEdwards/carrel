@@ -1,34 +1,34 @@
-// The CI deploy: render the real Worker config, check it, build, apply D1 migrations, then deploy.
+// The CI deploy: check the ids, build, apply D1 migrations, then deploy.
 //
-// wrangler.jsonc is gitignored (it carries the live ids and the alert email), so a fresh clone has only the placeholder copy
-// that devkit-bootstrap made. This script renders the real one from the example and these variables, and refuses to go on
-// when any is missing or still a placeholder:
+// cloudflare.config.ts reads the live ids and the alert email from the environment (the real ones are not in git), so this
+// script refuses to go on when any is missing or still a placeholder:
 //
 //   CARREL_D1_DATABASE_ID   id of the D1 database named `carrel`
 //   CARREL_KV_OAUTH_ID      id of the KV namespace titled `carrel-desk-oauth` (bound as OAUTH_KV); its old title
 //                           `carrel-oauth` is accepted too
 //   CARREL_ALERT_EMAIL      the address health alerts go to
 //   CARREL_MANUSCRIPTS_FOLDER_ID   optional: the Drive folder shared with the service account (the id in its URL)
-//   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   read by wrangler itself
+//   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   read by cf and wrangler themselves
 //
-// Every step stops the run on a nonzero exit; the new code goes live only after the migrations are in.
+// Every step stops the run on a nonzero exit; the new code goes live only after the migrations are in. The build runs with
+// CARREL_DEPLOY=1, which is what turns the two custom domains on in cloudflare.config.ts, and its output is read back to
+// confirm the ids, the email and both domains made it in.
 //
-// It overwrites wrangler.jsonc only when that file is absent or still the placeholder copy, so a local run can never replace
-// a real config. It also turns on the two custom-domain routes, which the example keeps commented out.
-//
-// --prepare runs every step but the last and stops before `wrangler deploy`: CI runs it as the pre-deploy guard of devkit's
+// --prepare runs every step but the last and stops before `cf deploy`: CI runs it as the pre-deploy guard of devkit's
 // shared deploy workflow, which then deploys the build, verifies it live and rolls it back on a refusal.
 //
-// WRANGLER_ENTRY, BUILD_ENTRY and CARREL_ROOT exist for scripts/check-deploy.mjs, which stands stubs in for wrangler and the build.
+// WRANGLER_ENTRY, CF_ENTRY, BUILD_ENTRY and CARREL_ROOT exist for scripts/check-deploy.mjs, which stands stubs in for the
+// tools and the build. WRANGLER_ENTRY lists the account's D1 databases and KV namespaces (wrangler prints them as JSON).
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = process.env.CARREL_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), "..");
 const wrangler =
   process.env.WRANGLER_ENTRY ?? join(root, "node_modules", "wrangler", "bin", "wrangler.js");
+const cf = process.env.CF_ENTRY ?? join(root, "node_modules", "cf", "bin", "cf");
 const build =
   process.env.BUILD_ENTRY ?? join(root, "node_modules", "@react-router", "dev", "bin.cjs");
 const buildArgs = process.env.BUILD_ENTRY ? [] : ["build"];
@@ -38,6 +38,16 @@ const headers =
 const migrations =
   process.env.MIGRATIONS_ENTRY ??
   join(root, "node_modules", "@dustinedwards", "devkit", "bin", "migrations.mjs");
+// Where the build writes the config it deployed from (Build Output v1).
+const builtConfig = join(
+  root,
+  ".cloudflare",
+  "output",
+  "v1",
+  "workers",
+  "default",
+  "worker.config.json",
+);
 
 const ZERO_D1 = "00000000-0000-0000-0000-000000000000";
 const ZERO_KV = "00000000000000000000000000000000";
@@ -59,13 +69,13 @@ function step(name) {
 
 /**
  * Runs a node script. Returns {status, stdout}; stdout is echoed unless quiet.
- * @param {string} entry @param {string[]} args @param {{ quiet?: boolean }} [opts]
+ * @param {string} entry @param {string[]} args @param {{ quiet?: boolean, env?: Record<string, string> }} [opts]
  */
 function run(entry, args, opts = {}) {
   const quiet = opts.quiet ?? false;
   const result = spawnSync(process.execPath, [entry, ...args], {
     cwd: root,
-    env: process.env,
+    env: { ...process.env, ...opts.env },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -74,7 +84,7 @@ function run(entry, args, opts = {}) {
   return { status: result.status ?? 1, stdout: result.stdout ?? "" };
 }
 
-/** @param {string} label @param {string} entry @param {string[]} args @param {{ quiet?: boolean }} [opts] */
+/** @param {string} label @param {string} entry @param {string[]} args @param {{ quiet?: boolean, env?: Record<string, string> }} [opts] */
 function must(label, entry, args, opts) {
   const result = run(entry, args, opts);
   if (result.status !== 0)
@@ -105,52 +115,7 @@ if (manuscriptsFolder && !/^[A-Za-z0-9_-]{10,}$/.test(manuscriptsFolder)) {
   fail("CARREL_MANUSCRIPTS_FOLDER_ID is not a Drive folder id. Refusing to deploy.");
 }
 
-// 2. Render wrangler.jsonc from the example.
-const examplePath = join(root, "wrangler.jsonc.example");
-const configPath = join(root, "wrangler.jsonc");
-if (!existsSync(examplePath)) fail("wrangler.jsonc.example is missing.");
-const example = readFileSync(examplePath, "utf8");
-if (existsSync(configPath) && readFileSync(configPath, "utf8") !== example) {
-  fail(
-    "wrangler.jsonc already exists and is not the placeholder copy. Refusing to overwrite a real config.",
-  );
-}
-
-/** Replaces `from` with `to`, which must occur exactly once in the text. @param {string} text @param {string} from @param {string} to */
-function replaceOnce(text, from, to) {
-  const parts = text.split(from);
-  if (parts.length !== 2)
-    fail(`the example has ${parts.length - 1} copies of ${JSON.stringify(from)}, expected 1.`);
-  return parts.join(to);
-}
-
-let rendered = example;
-rendered = replaceOnce(rendered, `"database_id": "${ZERO_D1}"`, `"database_id": "${d1Id}"`);
-rendered = replaceOnce(rendered, `"id": "${ZERO_KV}"`, `"id": "${kvId}"`);
-rendered = replaceOnce(
-  rendered,
-  `"ALERT_EMAIL": "alerts@example.com"`,
-  `"ALERT_EMAIL": ${JSON.stringify(alertEmail)}`,
-);
-rendered = replaceOnce(
-  rendered,
-  `"GOOGLE_MANUSCRIPTS_FOLDER_ID": ""`,
-  `"GOOGLE_MANUSCRIPTS_FOLDER_ID": ${JSON.stringify(manuscriptsFolder)}`,
-);
-// The routes block: the lines from `// "routes": [` to `// ],`, with their comment marker removed.
-const lines = rendered.split("\n");
-const start = lines.findIndex((l) => l.trim() === '// "routes": [');
-const end = lines.findIndex((l, i) => i > start && l.trim() === "// ],");
-if (start < 0 || end < 0) fail("the example has no commented routes block to turn on.");
-for (let i = start; i <= end; i++) lines[i] = lines[i].replace(/^(\s*)\/\/ ?/, "$1");
-rendered = lines.join("\n");
-if (rendered.includes(ZERO_D1) || rendered.includes(ZERO_KV) || rendered.includes("example.com")) {
-  fail("the rendered config still holds a placeholder. Refusing to deploy.");
-}
-step("rendering wrangler.jsonc from the example");
-writeFileSync(configPath, rendered);
-
-// 3. The ids must be the ones the names resolve to in this account.
+// 2. The ids must be the ones the names resolve to in this account.
 step(`checking database "${D1_NAME}" and namespace "${KV_TITLES[0]}" against the account`);
 const d1List = must("wrangler d1 list", wrangler, ["d1", "list", "--json"], { quiet: true });
 /** @type {{ name: string, uuid: string }[]} */
@@ -183,7 +148,7 @@ if (kvMatch.length !== 1 || kvMatch[0].id !== kvId) {
   );
 }
 
-// 4. Build, so a broken build stops the run before any migration is applied.
+// 3. Build, so a broken build stops the run before any migration is applied.
 step("building");
 // The static files' _headers, from Desk's registry entry (npm run headers), then the build that copies it.
 must("the static headers", headers, [
@@ -192,16 +157,33 @@ must("the static headers", headers, [
   "--out",
   join(root, "public", "_headers"),
 ]);
-must("the build", build, buildArgs);
+must("the build", build, buildArgs, { env: { CARREL_DEPLOY: "1" } });
+// The build's own config is what deploys: it must hold the real ids and both domains, and no placeholder.
+if (!process.env.BUILD_ENTRY) {
+  if (!existsSync(builtConfig)) fail("the build wrote no worker.config.json. Refusing to deploy.");
+  const built = readFileSync(builtConfig, "utf8");
+  for (const [label, want] of [
+    ["the D1 id", d1Id],
+    ["the KV id", kvId],
+    ["the alert email", alertEmail],
+    ["desk.dustinedwards.info", "desk.dustinedwards.info"],
+    ["carrel-mcp.dustinedwards.info", "carrel-mcp.dustinedwards.info"],
+  ]) {
+    if (!built.includes(want)) fail(`the built config lacks ${label}. Refusing to deploy.`);
+  }
+  if (built.includes(ZERO_D1) || built.includes(ZERO_KV) || built.includes("example.com")) {
+    fail("the built config still holds a placeholder. Refusing to deploy.");
+  }
+}
 
-// 5. Migrations, through devkit's shared step (devkit-migrations --apply): pending migrations that only add
+// 4. Migrations, through devkit's shared step (devkit-migrations --apply): pending migrations that only add
 // are applied after the D1 Time Travel bookmark is read, and the database must then have none pending. A drop,
 // rename, row delete or `-- contract:` migration is refused with the hand-run command. Any refusal or failure
 // ends the run before the deploy.
 step("applying the pending D1 migrations that only add");
-must("the D1 migrations", migrations, ["drizzle", "--apply", "carrel"]);
+must("the D1 migrations", migrations, ["drizzle", "--apply", "carrel", "--cf"]);
 
-// 6. The new code goes live, unless the caller deploys it.
+// 5. The new code goes live, unless the caller deploys it.
 if (process.argv.includes("--prepare")) {
   console.log(
     "deploy: prepared. Migrations applied, none pending, build ready; the deploy is the caller's.",
@@ -209,5 +191,5 @@ if (process.argv.includes("--prepare")) {
   process.exit(0);
 }
 step("deploying");
-must("wrangler deploy", wrangler, ["deploy"]);
+must("cf deploy", cf, ["deploy", "--prebuilt", "--mode", "production"]);
 console.log("deploy: done. Migrations applied, none pending, Worker deployed.");

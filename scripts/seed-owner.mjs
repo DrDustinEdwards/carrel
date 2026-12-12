@@ -30,8 +30,19 @@ const dir = mkdtempSync(join(tmpdir(), "carrel-seed-"));
 const file = join(dir, "seed-owner.sql");
 writeFileSync(file, sql);
 try {
-  const command = `npx wrangler d1 execute DB ${remote ? "--remote" : "--local"} --file "${file}"`;
-  const result = spawnSync(command, { stdio: "inherit", shell: true });
+  // cf names a database by id: the live one is in CARREL_D1_DATABASE_ID, the local one is the config's placeholder.
+  const id = remote
+    ? (process.env.CARREL_D1_DATABASE_ID ?? "")
+    : "00000000-0000-0000-0000-000000000000";
+  if (!id) {
+    console.error("seed-owner: --remote needs CARREL_D1_DATABASE_ID.");
+    process.exit(1);
+  }
+  const result = spawnSync(
+    "npx",
+    ["--no-install", "cf", "d1", "raw", id, ...(remote ? [] : ["--local"]), "--sql", sql],
+    { stdio: "inherit" },
+  );
   process.exitCode = result.status ?? 1;
 } finally {
   rmSync(dir, { recursive: true, force: true });

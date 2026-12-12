@@ -1,6 +1,7 @@
 // A person in a file's room, for the tests: a real Yjs client on a real WebSocket into the room's
 // Durable Object, as the browser's provider is, so a test types the way a person does.
 
+import { docRoomOf } from "~/lib/bindings.server";
 import * as decoding from "lib0/decoding";
 import * as encoding from "lib0/encoding";
 import { viewerRequest } from "@dustinedwards/site-runtime/doc-room";
@@ -16,7 +17,7 @@ import { testEnv } from "./env";
 
 /** One person in the room: a Yjs document kept in step over a WebSocket, as the browser's provider does. */
 export async function join(projectId: number, itemId: string, viewer: RoomViewer) {
-  const room = await getServerByName(testEnv.DOC_ROOM, roomName(projectId, itemId));
+  const room = await getServerByName(docRoomOf(testEnv), roomName(projectId, itemId));
   const response = await room.fetch(
     viewerRequest(
       new Request(`https://carrel.test/collab/p/x/${itemId}`, {
