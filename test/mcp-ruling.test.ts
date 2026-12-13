@@ -61,7 +61,7 @@ describe("names and hints", () => {
           .map((p) => `${p.item} ${p.tool}: ${p.detail}`),
       ).toEqual([]);
     expect(await toolListHash(read)).toBe(
-      "bd193813a768ae75a1d05c08f76b1dc0f72f25e661b5b749771ef970215b02c6",
+      "6c541f5a60a56ab7035ea63da173d50765aae74a6697e6c8e07926376bb17acd",
     );
     const hints = Object.fromEntries(tools.map((t) => [t.name, t.annotations]));
     const writes = [
