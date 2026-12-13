@@ -45,7 +45,7 @@ const SERVER_INFO = {
   // package.json's version: raise it there when a tool's name or schema changes.
   version,
   websiteUrl: PUBLIC,
-  icons: [{ src: `${PUBLIC}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] }],
+  icons: [{ src: `${PUBLIC}/icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] }],
 };
 
 /** Carrel's server as refusals and the call log name it. */
