@@ -1,5 +1,6 @@
 // The posts tools: projects, items, drafts and transcripts. Split from tools.ts; the rules in its header hold here too (no role logic).
 
+import { decodeOffsetCursor, encodeOffsetCursor } from "@dustinedwards/site-runtime/admin-mcp-kit";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
 import { AiRefusal, itemFindings, listAiDrafts, saveAiDraft } from "~/lib/ai.server";
@@ -28,28 +29,16 @@ import {
   type Tool,
   YES,
 } from "./kit";
-import {
-  PAGE_DEFAULT,
-  PAGE_MAX,
-  SOURCES,
-  encodeOffsetCursor,
-  packFor,
-  sourcesOf,
-} from "./tool-helpers";
+import { PAGE_DEFAULT, PAGE_MAX, SOURCES, packFor, sourcesOf } from "./tool-helpers";
 
-function decodeOffsetCursor(cursor: string): number {
-  let decoded = "";
-  try {
-    decoded = atob(cursor);
-  } catch {
-    /* refused below */
-  }
-  const match = /^o:(\d{1,6})$/.exec(decoded);
-  if (!match)
+/** The offset a cursor from this tool names; the kit's cursor is opaque, so a client never builds one itself. */
+function offsetFrom(cursor: string): number {
+  const offset = decodeOffsetCursor(cursor);
+  if (offset === null)
     throw new AiRefusal(
       "cursor is not one this tool gave. Leave it out to start from the first page.",
     );
-  return Number(match[1]);
+  return offset;
 }
 
 const SAVED_WHERE = "Beside Dustin's draft in Carrel's editor, under AI drafts.";
@@ -106,7 +95,7 @@ export const POST_TOOLS: Tool[] = [
       if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > PAGE_MAX)
         throw new AiRefusal(`limit is a whole number from 1 to ${PAGE_MAX}.`);
       const cursor = str(args, "cursor", { optional: true, max: 40 });
-      const offset = cursor ? decodeOffsetCursor(cursor) : 0;
+      const offset = cursor ? offsetFrom(cursor) : 0;
       const page = await searchItemsPage(
         ctx.env.DB,
         p.id,

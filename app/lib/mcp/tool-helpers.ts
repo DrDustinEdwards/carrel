@@ -16,11 +16,6 @@ export const CURSOR = {
   maxLength: 500,
   description: "next_cursor from the previous page, to read the page after it.",
 };
-/** An opaque cursor: the offset of the next page, so a client never builds one itself. */
-export function encodeOffsetCursor(offset: number): string {
-  return btoa(`o:${offset}`).replace(/=+$/, "");
-}
-
 /** A list of strings, each at most `max` characters, at most `limit` of them. */
 export function stringList(
   args: Record<string, unknown>,
