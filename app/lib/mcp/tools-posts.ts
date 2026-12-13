@@ -1,9 +1,6 @@
 // The posts tools: projects, items, drafts and transcripts. Split from tools.ts; the rules in its header hold here too (no role logic).
 
-import {
-  decodeOffsetCursor,
-  encodeOffsetCursor,
-} from "@dustinedwards/site-runtime/admin-mcp-kit";
+import { decodeOffsetCursor, encodeOffsetCursor } from "@dustinedwards/site-runtime/admin-mcp-kit";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
 import { AiRefusal, itemFindings, listAiDrafts, saveAiDraft } from "~/lib/ai.server";
@@ -32,13 +29,7 @@ import {
   type Tool,
   YES,
 } from "./kit";
-import {
-  PAGE_DEFAULT,
-  PAGE_MAX,
-  SOURCES,
-  packFor,
-  sourcesOf,
-} from "./tool-helpers";
+import { PAGE_DEFAULT, PAGE_MAX, SOURCES, packFor, sourcesOf } from "./tool-helpers";
 
 /** The offset a cursor from this tool names; the kit's cursor is opaque, so a client never builds one itself. */
 function offsetFrom(cursor: string): number {
