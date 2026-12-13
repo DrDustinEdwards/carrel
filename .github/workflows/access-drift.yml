@@ -1,7 +1,7 @@
 name: access-drift
 
 # The daily Access drift check (devkit's access-drift.yml, area 3 I2), roster-gated: People is the one allow list and
-# carrel-desk-login only has to admit everyone with a login (docs/coauthors.md), so no addresses are compared. It fails on a
+# Carrel Desk only has to admit everyone with a login (docs/coauthors.md), so no addresses are compared. It fails on a
 # Bypass policy, on a rule that is neither a list nor Everyone, and while no Allow policy admits Everyone.
 # It fails until ACCESS_READ_TOKEN and CLOUDFLARE_ACCOUNT_ID are set, by design.
 
@@ -17,7 +17,7 @@ jobs:
   drift:
     uses: DrDustinEdwards/devkit/.github/workflows/access-drift.yml@966a06a02a925be932aa1399615e9871a2302326 # v0.76.4
     with:
-      app: carrel-desk-login
+      app: Carrel Desk
       roster-gated: true
       site-runtime-ref: v0.193.0
     secrets:
