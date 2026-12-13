@@ -12,7 +12,7 @@ The Owner and co-owners (`ADMIN_EMAIL`, `CO_OWNER_EMAILS`) are let in without a 
 
 1. **One-time PIN.** At **Zero Trust** > **Integrations** > **Identity providers**, make sure **One-time PIN** is on, so a coauthor with no Cloudflare account can sign in with a code Access emails them.
 
-2. **Desk.** Desk (desk.dustinedwards.info) is guarded by the hostname Access application `carrel-desk-login` (docs/coediting.md, "Desk's Access"). Open it with **Configure** > **Policies** and make its people policy **Allow** with an **Include** rule of **Everyone** (keep `carrel-admin` beside it, so you still get in). Remove the `carrel-people` policy and rule group if they exist.
+2. **Desk.** Desk (desk.dustinedwards.info) is guarded by the hostname Access application `Carrel Desk` (docs/coediting.md, "Desk's Access"). Open it with **Configure** > **Policies** and make its people policy **Allow** with an **Include** rule of **Everyone** (keep `carrel-admin` beside it, so you still get in). Remove the `carrel-people` policy and rule group if they exist.
 
 3. **The AI door.** The Access for SaaS application **Carrel AI Door** has the policy `Carrel people`. Give it the same **Allow**, **Include** **Everyone** rule. The door already checks that the signer is an active person in Carrel and only lets them do what their role allows.
 
