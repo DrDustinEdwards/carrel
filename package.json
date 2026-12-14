@@ -90,7 +90,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@cloudflare/vite-plugin": "2.0.3",
-    "@cloudflare/vitest-plugin": "1.10.3",
+    "@cloudflare/vitest-plugin": "1.11.3",
     "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v1.0.0",
     "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "@react-router/dev": "8.5.4",
