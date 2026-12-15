@@ -50,7 +50,7 @@
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.0.1",
     "@handlewithcare/prosemirror-suggest-changes": "0.1.8",
     "@lezer/highlight": "1.2.5",
-    "@modelcontextprotocol/server": "2.5.0",
+    "@modelcontextprotocol/server": "2.4.0",
     "@observablehq/plot": "0.6.19",
     "@tiptap/core": "3.35.2",
     "@tiptap/extension-collaboration": "3.35.2",
