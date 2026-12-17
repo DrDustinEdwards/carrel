@@ -559,6 +559,20 @@ describe("Carrel writes it", () => {
     expect(JSON.stringify(asked[0])).toContain("The river was wide");
     const rows = await testEnv.DB.prepare("SELECT client FROM doc_edits").all();
     expect(rows.results).toEqual([{ client: "Carrel (Claude API) for Docs panel" }]);
+
+    // A body over the ceiling is refused as it is read, before the model is asked.
+    const big = await panelAnswer(
+      new Request("https://carrel-mcp.test/docs-panel", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await sign({})}` },
+        body: "x".repeat(1024 * 1024 + 1),
+      }),
+      panelEnv,
+      keys,
+      fetcher,
+    );
+    expect(big.status).toBe(413);
+    expect(asked).toHaveLength(1);
   });
 
   it("PLANT: a locked Doc refuses before the model is asked", async () => {
