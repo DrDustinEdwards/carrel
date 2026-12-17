@@ -10,6 +10,7 @@
 // told the audience it carries, so setting the add-on up needs no guessing; that id is not a secret.
 
 import { remoteKeys, verifyJwt, type KeySource } from "@dustinedwards/site-runtime/access-login";
+import { readJson } from "@dustinedwards/site-runtime/body";
 import { fromBase64urlText } from "@dustinedwards/site-runtime/encoding";
 import {
   errorMessage,
@@ -67,6 +68,9 @@ async function googleEmail(
   return { email };
 }
 
+/** The largest panel request: a document's text and a selection of it. */
+const PANEL_BODY_MAX = 1024 * 1024;
+
 /** One request from the panel: POST JSON { doc, ask, job: edit | new | review, mode?: suggest | write, selection? }. */
 export async function panelAnswer(
   request: Request,
@@ -92,8 +96,10 @@ export async function panelAnswer(
   if (!viewer?.isOwner) return refuse(request, "not-owner");
   let body: Record<string, unknown>;
   try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
+    // Read to a ceiling, counted as it arrives. The Google token is the credential, so no JSON content type is required.
+    body = (await readJson(request, PANEL_BODY_MAX, { typed: false })) as Record<string, unknown>;
+  } catch (thrown) {
+    if (thrown instanceof Response) return thrown;
     return Response.json({ error: "The request is not JSON." }, { status: 400 });
   }
   const text = (key: string, max: number) =>
