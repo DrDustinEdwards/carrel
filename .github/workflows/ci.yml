@@ -147,7 +147,7 @@ jobs:
   deploy:
     needs: [check]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@fb6df52d0fbbfc9ecba386a77be74c7264b6e447 # v1.0.1
+    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@aead129c6e662298e46636b340046f7d3cd05882 # v1.0.3
     with:
       cf: true
       worker-name: carrel-desk
@@ -184,7 +184,7 @@ jobs:
   deploy-www:
     needs: [check]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@fb6df52d0fbbfc9ecba386a77be74c7264b6e447 # v1.0.1
+    uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@aead129c6e662298e46636b340046f7d3cd05882 # v1.0.3
     with:
       worker-name: carrel
       health-url: https://carrel.dustinedwards.info/health
