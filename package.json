@@ -89,7 +89,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@cloudflare/vite-plugin": "2.0.3",
+    "@cloudflare/vite-plugin": "2.2.0",
     "@cloudflare/vitest-plugin": "1.11.3",
     "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v1.0.4",
     "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
