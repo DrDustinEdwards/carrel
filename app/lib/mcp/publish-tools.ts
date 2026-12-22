@@ -1,8 +1,8 @@
-// The MCP tools that publish and unpublish a post, on Dustin's instruction in the conversation. They call
+// The MCP tools that publish, unpublish and rename a post, on Dustin's instruction in the conversation. They call
 // ai-publish.server.ts, which writes through Desk's own writeToSite, and hold no role logic (tools.ts, at its head).
 
 import { AiRefusal } from "~/lib/ai.server";
-import { aiPublish, aiPublishTranscript, aiUnpublish } from "~/lib/ai-publish.server";
+import { aiPublish, aiPublishTranscript, aiRename, aiUnpublish } from "~/lib/ai-publish.server";
 
 import {
   ANY,
@@ -154,6 +154,51 @@ export const PUBLISH_TOOLS: Tool[] = [
         changeId: result.changeId,
         dustinEmailed: result.emailed,
       };
+    },
+  },
+  {
+    name: "carrel_rename_item",
+    title: "Rename a post (Owner only)",
+    scope: "write",
+    description: `Moves a post to a new address, as Desk's Rename does, on Dustin's instruction in this conversation; call it only after he has asked for it. Only Dustin's own sessions may rename. If the post was ever live, the site redirects its old address to the new one. Its text, status, history, AI drafts and flags go with it. It is refused where the site cannot rename, the new id is taken, or the post has unsaved changes in Carrel. Renaming it back undoes it. Carrel records "renamed by <this client> on <the person>'s instruction" and emails him. ${RULE}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: PROJECT,
+        item: ITEM,
+        new_id: {
+          type: "string",
+          description:
+            "The post's new id, which is the last part of its new address: lower case letters and digits joined by single hyphens.",
+        },
+        expected_version: {
+          type: "string",
+          description:
+            "The site's version of the post, from carrel_read_item, so a post that changed since you read it is not moved unseen.",
+        },
+      },
+      required: ["project", "item", "new_id", "expected_version"],
+      additionalProperties: false,
+    },
+    // Destructive and on the open world: a live page's public address changes. Not idempotent: the old id is gone after.
+    annotations: { ...WRITE_SITE, destructiveHint: true, idempotentHint: false },
+    outputSchema: shape(
+      { renamed: YES },
+      { item: ANY, version: ANY, path: ANY, changeId: ANY, dustinEmailed: ANY },
+    ),
+    outside: false,
+    run: async (args, ctx) => {
+      const p = await project(ctx, args, "read");
+      const { emailed, ...renamed } = await aiRename(
+        ctx.env,
+        p,
+        ctx.session,
+        str(args, "item"),
+        str(args, "new_id"),
+        str(args, "expected_version", { max: MAX.path }),
+        { fetcher: ctx.deps.fetcher, carrelOrigin: ctx.deps.carrelOrigin },
+      );
+      return { renamed: true, ...renamed, dustinEmailed: emailed };
     },
   },
 ];

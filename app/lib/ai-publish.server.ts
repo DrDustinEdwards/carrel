@@ -1,5 +1,5 @@
-// An AI session's publish and unpublish, a post's or a transcript's. The write is the one the buttons make (writeToSite,
-// publishTranscriptDraft); this adds the AI-only rules: the Owner's own sessions only, a publish refused while any flag
+// An AI session's publish, unpublish and rename. The write is the one the buttons make (writeToSite,
+// publishTranscriptDraft, the posts list's rename); this adds the AI-only rules: the Owner's own sessions only, a publish refused while any flag
 // on the item is open, recorded as "<verb> by <client> on <person>'s instruction", and emailed with the link that undoes it.
 
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
@@ -9,9 +9,11 @@ import { changes, people } from "~/db/schema";
 import { AiRefusal, type AiSession, emailDustin, itemFindings, readAiDraft } from "~/lib/ai.server";
 import { readDoc, writeToSite } from "~/lib/content.server";
 import type { Viewer } from "~/lib/people.server";
+import { postsSource } from "~/lib/posts.server";
 import type { SiteProject } from "~/lib/projects.server";
 import { siteEntry } from "~/lib/sites.server";
 import { publishTranscriptDraft, TranscriptRefusal } from "~/lib/transcripts.server";
+import { runPostsIntent } from "@dustinedwards/site-api/admin";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
 export type AiPublishResult =
@@ -26,11 +28,11 @@ export function publishedByLine(client: string, person: string, verb = "Publishe
   return `${verb} by ${client} on ${person.trim().split(/\s+/)[0] || person}'s instruction.`;
 }
 
-/** Owner only, whatever a shared person's role: decision 2a gives publish and unpublish to Dustin's sessions alone. */
-function refuseUnlessOwner(project: SiteProject, session: AiSession): void {
+/** Owner only, whatever a shared person's role: decision 2a gives publish, unpublish and rename to Dustin's sessions alone. */
+function refuseUnlessOwner(project: SiteProject, session: AiSession, verb = "publish"): void {
   if (session.viewer.isReviewer) throw new AiRefusal("A reviewer never publishes.");
   if (!session.viewer.isOwner || project.role !== "owner")
-    throw new AiRefusal("Only the Owner's own sessions may publish.");
+    throw new AiRefusal(`Only the Owner's own sessions may ${verb}.`);
 }
 
 /** What refuses any AI publish, a post's or a transcript's, before the site is asked anything. */
@@ -157,6 +159,63 @@ export async function aiUnpublish(
 }
 
 /**
+ * An AI session's rename of the item at `expectedVersion`, through the posts list's own Rename: the post moves to the
+ * address `newId` names, and the site answers a once-live address with a redirect to it. Renaming it back undoes it.
+ */
+export async function aiRename(
+  env: Env,
+  project: SiteProject,
+  session: AiSession,
+  itemId: string,
+  newId: string,
+  expectedVersion: string,
+  opts: { fetcher?: typeof fetch; carrelOrigin: string },
+) {
+  refuseUnlessOwner(project, session, "rename");
+  if (newId === itemId) throw new AiRefusal("That is its id already.");
+  const was = await readDoc(env, project, itemId, opts.fetcher);
+  const source = postsSource(env, project, session.viewer, {
+    fetcher: opts.fetcher,
+    client: session.client,
+  });
+  const record = source.record!;
+  let changeId = "";
+  source.record = async (write) => {
+    await record(write);
+    changeId = write.changeId;
+  };
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    intent: "rename",
+    ids: itemId,
+    versions: expectedVersion,
+    newId,
+  }))
+    form.set(name, value);
+  const done = await runPostsIntent(source, form);
+  const outcome = "outcomes" in done ? done.outcomes?.[0] : undefined;
+  if (!done.ok || !changeId) throw new AiRefusal(outcome?.message ?? done.message);
+  const doc = await readDoc(env, project, newId, opts.fetcher);
+  const emailed = await recordAiPublication(
+    env,
+    { changeId },
+    {
+      subject: `Carrel: ${session.client} renamed "${doc?.title || newId}"`,
+      text: [
+        publishedByLine(session.client, session.viewer.name, "Renamed"),
+        "",
+        `${doc?.title || newId} on ${siteEntry(project.site).name}, from ${was?.path ?? itemId} to ${doc?.path ?? newId}.`,
+        `Change ${changeId}.`,
+        "",
+        `Open it: ${itemBase(opts.carrelOrigin, project, newId)}`,
+        "",
+      ].join("\n"),
+    },
+  );
+  return { item: newId, version: doc?.version, path: doc?.path, changeId, emailed };
+}
+
+/**
  * Makes an AI publish or unpublish through Desk's write, credited to the client, then records it and emails Dustin
  * what happened. Dustin's own working draft stays: an AI write never takes his unsaved text away.
  */
@@ -194,7 +253,7 @@ async function writeAndTell(
 }
 
 /**
- * Records an AI publish and emails Dustin about it now; if the email cannot go, the record keeps the error and the
+ * Records an AI publish or rename and emails Dustin about it now; if the email cannot go, the record keeps the error and the
  * health check reports it. Answers whether it was sent.
  */
 async function recordAiPublication(

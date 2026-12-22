@@ -70,6 +70,7 @@ describe("names and hints", () => {
       "carrel_add_finding",
       "carrel_publish_item",
       "carrel_unpublish_item",
+      "carrel_rename_item",
       "carrel_delete_media",
       "carrel_import_media",
       "carrel_set_media_alt",
@@ -116,6 +117,7 @@ describe("names and hints", () => {
         ![
           "carrel_publish_item",
           "carrel_unpublish_item",
+          "carrel_rename_item",
           "carrel_delete_media",
           "carrel_import_media",
           "carrel_set_media_alt",
