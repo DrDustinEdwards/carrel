@@ -20,7 +20,7 @@ export default defineConfig({
           ...loaded.worker,
           name: "carrel-harness",
           entrypoint: "./test/harness/entry.ts",
-          compatibilityFlags: ["global_fetch_strictly_public"],
+          compatibilityFlags: ["global_fetch_strictly_public", "enable_request_signal"],
           workersDev: false,
           domains: [],
           triggers: [],

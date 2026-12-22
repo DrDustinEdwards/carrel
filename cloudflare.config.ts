@@ -36,12 +36,12 @@ export default defineConfig({
     name: "carrel-desk",
     // Cloudflare says to set this to today's date. It is the newest date the pinned workerd accepts (a newer one stops the
     // local runtime and the tests from starting); raise it with the plugin.
-    compatibilityDate: "2026-12-22",
+    compatibilityDate: "2026-10-02",
     // global_fetch_strictly_public: the AI door's OAuth provider refuses to fetch a client's metadata document (CIMD)
     // without it, as SSRF protection. It also sends same-zone fetches (the site API on dustinedwards.info) through the
     // public front door, as a browser's would go.
     // nodejs_als: AsyncLocalStorage, which the Sentry SDK keeps each invocation's reports apart with (site-runtime ./sentry).
-    compatibilityFlags: ["global_fetch_strictly_public", "nodejs_als"],
+    compatibilityFlags: ["global_fetch_strictly_public", "enable_request_signal", "nodejs_als"],
     entrypoint: "./workers/app.ts",
     workersDev: false,
     // Only a deploy (scripts/deploy.mjs sets CARREL_DEPLOY=1) turns the custom domains on, after Desk's Access application

@@ -15,9 +15,9 @@ export default defineConfig({
     cloudflareTest({
       main: "./test/entry.ts",
       miniflare: {
-        compatibilityDate: "2026-12-22",
+        compatibilityDate: "2026-10-02",
         // As wrangler.jsonc: the AI door's OAuth provider needs the first flag to fetch CIMD documents.
-        compatibilityFlags: ["global_fetch_strictly_public", "nodejs_als"],
+        compatibilityFlags: ["global_fetch_strictly_public", "enable_request_signal", "nodejs_als"],
         d1Databases: ["DB"],
         kvNamespaces: ["OAUTH_KV"],
         r2Buckets: ["BACKUPS"],
