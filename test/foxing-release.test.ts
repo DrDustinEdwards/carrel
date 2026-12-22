@@ -109,6 +109,29 @@ describe("sending a chapter", () => {
     expect(foxing.requests[1]!.body.chapterId).toBe("ch1");
   });
 
+  it("says when the text changed here since it was sent, and keeps what was sent when the link changes", async () => {
+    await sharedBook(SLUG);
+    const gh = fakeNovels(
+      Object.fromEntries(Object.entries(TWO_SCENES).map(([p, t]) => [`${SLUG}/${p}`, t])),
+    );
+    const { project } = await bookAs(SLUG, "owner@test.invalid", "publish");
+    await refreshBook(testEnv.DB, gh.repo, project);
+    await setFoxingRelease(testEnv.DB, project, "bk_Ab12-xyz");
+    const foxing = fakeFoxing();
+    await sendChapter(env(), project, "01-arrival", "draft", foxing.fetch);
+    expect((await foxingChapter(testEnv.DB, project, "01-arrival"))!.changed).toBe(false);
+
+    await testEnv.DB.prepare(
+      "UPDATE book_files SET source = source || 'More.' WHERE path LIKE '%01-the-gate.md'",
+    ).run();
+    expect((await foxingChapter(testEnv.DB, project, "01-arrival"))!.changed).toBe(true);
+
+    await setFoxingRelease(testEnv.DB, project, "bk_Other-999");
+    expect(await foxingChapter(testEnv.DB, project, "01-arrival")).toMatchObject({ sentAt: null });
+    await setFoxingRelease(testEnv.DB, project, "bk_Ab12-xyz");
+    expect(await foxingChapter(testEnv.DB, project, "01-arrival")).toMatchObject({ version: 1 });
+  });
+
   it("uses one change id for a send that got no answer and its repeat, so the chapter is added once", async () => {
     const project = await book(TWO_SCENES);
     await setFoxingRelease(testEnv.DB, project, "bk_Ab12-xyz");
@@ -125,9 +148,15 @@ describe("sending a chapter", () => {
     const ids = foxing.requests.map((r) => r.url.searchParams.get("changeId"));
     expect(ids[0]).toBe(ids[1]);
     expect(foxing.answers.size).toBe(1);
-    // A different text is a different request, so it takes a new id.
+    // Too many requests can follow a write Foxing kept, so the id stays; a plain refusal drops it.
+    foxing.failWith(429);
     await sendChapter(env(), project, "01-arrival", "ready", foxing.fetch);
-    expect(foxing.requests[2]!.url.searchParams.get("changeId")).not.toBe(ids[0]);
+    foxing.failWith(null);
+    await sendChapter(env(), project, "01-arrival", "ready", foxing.fetch);
+    expect(ids.length).toBe(2);
+    const later = foxing.requests.slice(2).map((r) => r.url.searchParams.get("changeId"));
+    expect(later[0]).toBe(later[1]);
+    expect(later[0]).not.toBe(ids[0]);
   });
 
   it("waits while the chapter has an open flag", async () => {

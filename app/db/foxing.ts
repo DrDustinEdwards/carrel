@@ -12,13 +12,14 @@ export const foxingBooks = sqliteTable("foxing_books", {
   release: text("release").notNull(),
 });
 
-/** A chapter sent to Foxing: Foxing's id for it, and the change id of a send that has not answered yet. */
+/** A chapter sent to a Foxing book: Foxing's id for it, and the change id of a send that has not answered yet. */
 export const foxingChapters = sqliteTable(
   "foxing_chapters",
   {
     projectId: integer("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
+    release: text("release").notNull(),
     chapter: text("chapter").notNull(),
     foxingId: text("foxing_id"),
     version: integer("version"),
@@ -28,5 +29,5 @@ export const foxingChapters = sqliteTable(
     pendingChange: text("pending_change"),
     pendingHash: text("pending_hash"),
   },
-  (t) => [primaryKey({ columns: [t.projectId, t.chapter] })],
+  (t) => [primaryKey({ columns: [t.projectId, t.release, t.chapter] })],
 );

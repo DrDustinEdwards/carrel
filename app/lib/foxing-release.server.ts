@@ -35,7 +35,7 @@ export async function foxingRelease(db: D1Database, project: BookProject): Promi
   return row?.id ?? null;
 }
 
-/** Links the book to its Foxing book, or with nothing typed unlinks it. What was sent stays on Foxing either way. */
+/** Links the book to its Foxing book, or with nothing typed unlinks it. What was sent stays on Foxing, and its record here. */
 export async function setFoxingRelease(
   db: D1Database,
   project: BookProject,
@@ -49,23 +49,27 @@ export async function setFoxingRelease(
       error: "Paste the address of the book's page on Foxing, or the id at its end.",
     };
   const d = drizzle(db);
-  const before = await foxingRelease(db, project);
   if (id)
     await d
       .insert(foxingBooks)
       .values({ projectId: project.id, release: id })
       .onConflictDoUpdate({ target: foxingBooks.projectId, set: { release: id } });
   else await d.delete(foxingBooks).where(eq(foxingBooks.projectId, project.id));
-  // Another Foxing book has none of these chapters, so none of their ids apply to it.
-  if (before !== id) await d.delete(foxingChapters).where(eq(foxingChapters.projectId, project.id));
   return { ok: true };
 }
 
-const row = (db: D1Database, project: BookProject, chapter: string) =>
+const sentTo = (project: BookProject, release: string, chapter: string) =>
+  and(
+    eq(foxingChapters.projectId, project.id),
+    eq(foxingChapters.release, release),
+    eq(foxingChapters.chapter, chapter),
+  );
+
+const row = (db: D1Database, project: BookProject, release: string, chapter: string) =>
   drizzle(db)
     .select()
     .from(foxingChapters)
-    .where(and(eq(foxingChapters.projectId, project.id), eq(foxingChapters.chapter, chapter)))
+    .where(sentTo(project, release, chapter))
     .get();
 
 /** The chapter as one Markdown text: its scenes in reading order, a scene break between them. */
@@ -86,7 +90,7 @@ export async function foxingChapter(db: D1Database, project: BookProject, chapte
   const release = await foxingRelease(db, project);
   if (!release) return null;
   const [sent, { text }] = await Promise.all([
-    row(db, project, chapter),
+    row(db, project, release, chapter),
     chapterText(db, project, chapter),
   ]);
   return {
@@ -130,7 +134,7 @@ export async function sendChapter(
     };
 
   const d = drizzle(env.DB);
-  const sent = await row(env.DB, project, chapter);
+  const sent = await row(env.DB, project, release, chapter);
   const body = JSON.stringify({
     ...(sent?.foxingId ? { chapterId: sent.foxingId } : {}),
     title: titleFromSegment(chapter),
@@ -141,12 +145,12 @@ export async function sendChapter(
   const hash = await sha256Hex(body);
   const changeId =
     sent?.pendingChange && sent.pendingHash === hash ? sent.pendingChange : crypto.randomUUID();
-  const key = { projectId: project.id, chapter };
+  const key = { projectId: project.id, release, chapter };
   await d
     .insert(foxingChapters)
     .values({ ...key, pendingChange: changeId, pendingHash: hash })
     .onConflictDoUpdate({
-      target: [foxingChapters.projectId, foxingChapters.chapter],
+      target: [foxingChapters.projectId, foxingChapters.release, foxingChapters.chapter],
       set: { pendingChange: changeId, pendingHash: hash },
     });
 
@@ -175,12 +179,13 @@ export async function sendChapter(
   } | null;
   const made = answer?.chapter;
   if (!response.ok || typeof made?.id !== "string" || typeof made.contentVersion !== "number") {
-    // A refusal is Foxing's last word on this text; anything else may still have been saved, so its change id is kept.
-    if (response.status >= 400 && response.status < 500)
+    // A refusal means nothing was stored, so its change id is dropped and a later send is judged afresh. A timeout, a
+    // rate limit or a failure may follow a write that was stored, so those keep the id.
+    if (response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status))
       await d
         .update(foxingChapters)
         .set({ pendingChange: null, pendingHash: null })
-        .where(and(eq(foxingChapters.projectId, project.id), eq(foxingChapters.chapter, chapter)));
+        .where(sentTo(project, release, chapter));
     return {
       ok: false,
       error:
@@ -200,6 +205,6 @@ export async function sendChapter(
       pendingChange: null,
       pendingHash: null,
     })
-    .where(and(eq(foxingChapters.projectId, project.id), eq(foxingChapters.chapter, chapter)));
+    .where(sentTo(project, release, chapter));
   return { ok: true, version: made.contentVersion };
 }
