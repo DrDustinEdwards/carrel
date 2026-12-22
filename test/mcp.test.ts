@@ -440,6 +440,67 @@ describe("publish by instruction (decision 2)", () => {
     expect(box.sent).toEqual([]);
   });
 
+  it("the Owner's AI rename moves the post with its AI draft and flag, credits the client, and emails Dustin; an Editor's is refused", async () => {
+    const version = await seedPost("published");
+    const ai = await connect("owner@test.invalid", "Claude");
+    const draft = await ai.call("carrel_save_draft", {
+      project: SLUG,
+      item: "post-one",
+      source: "---\ntitle: Post one\n---\nNew words.\n",
+      sources: [],
+    });
+    const move = { project: SLUG, item: "post-one", new_id: "post-two", expected_version: version };
+    expect(
+      await (await connect("editor@test.invalid")).call("carrel_rename_item", move),
+    ).toMatchObject({
+      isError: true,
+      content: [{ text: "Only the Owner's own sessions may rename." }],
+    });
+    const moved = await ai.call("carrel_rename_item", move);
+    expect(moved.structuredContent).toMatchObject({
+      renamed: true,
+      item: "post-two",
+      dustinEmailed: true,
+    });
+    expect(await site.adapter.content.get("post-one")).toBeNull();
+    expect(
+      await testEnv.DB.prepare(
+        "SELECT item_id, renamed_from, client FROM changes WHERE action = 'content-rename'",
+      ).first(),
+    ).toEqual({ item_id: "post-two", renamed_from: "post-one", client: "Claude" });
+    expect(box.sent[0]).toMatchObject({ subject: 'Carrel: Claude renamed "Post one"' });
+
+    // The draft was written from the version the rename moved, so it still publishes; the flag still stops it.
+    const { version: now } = moved.structuredContent as { version: string };
+    const publish = {
+      project: SLUG,
+      item: "post-two",
+      expected_version: now,
+      ai_draft_id: String((draft.structuredContent as { aiDraftId: number }).aiDraftId),
+    };
+    await ai.call("carrel_add_finding", {
+      project: SLUG,
+      item: "post-two",
+      message: "Check this.",
+    });
+    const back = await ai.call("carrel_rename_item", {
+      project: SLUG,
+      item: "post-two",
+      new_id: "post-three",
+      expected_version: now,
+    });
+    const last = {
+      ...publish,
+      item: "post-three",
+      expected_version: (back.structuredContent as { version: string }).version,
+    };
+    expect((await ai.call("carrel_publish_item", last)).content[0]!.text).toContain("Check this.");
+    await testEnv.DB.prepare("UPDATE findings SET status = 'dismissed'").run();
+    expect((await ai.call("carrel_publish_item", last)).structuredContent).toMatchObject({
+      published: true,
+    });
+  });
+
   it("PLANT: a reviewer publishing is refused", async () => {
     const version = await seedPost();
     const result = await (

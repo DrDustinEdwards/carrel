@@ -94,12 +94,41 @@ function noting(client: SiteClient, writes: Map<string, Write>): SiteClient {
 const editorHref = (slug: string, id: string) =>
   `/p/${encodeURIComponent(slug)}/e/${encodeURIComponent(id)}`;
 
-/** One site's posts, as the content kit reads and writes them for this person. */
+/**
+ * What Carrel holds beside a post follows it to its new id: AI drafts, flags, comments and Docs sent out. A rename
+ * changes no text, so a draft written from the version just before it counts as written from the one just after.
+ */
+async function moveBeside(
+  db: D1Database,
+  projectId: number,
+  from: string,
+  { itemId, versionBefore, versionAfter }: Write,
+): Promise<void> {
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE item_drafts SET item_id = ?3,
+           base_version = CASE WHEN kind = 'text' AND base_version = ?4 THEN ?5 ELSE base_version END
+         WHERE project_id = ?1 AND item_id = ?2`,
+      )
+      .bind(projectId, from, itemId, versionBefore, versionAfter),
+    ...["findings SET path", "comments SET item_id", "sent_docs SET item_id"].map((set) =>
+      db
+        .prepare(`UPDATE ${set} = ?3 WHERE project_id = ?1 AND ${set.split(" ").at(-1)} = ?2`)
+        .bind(projectId, from, itemId),
+    ),
+  ]);
+}
+
+/**
+ * One site's posts, as the content kit reads and writes them for this person. `client` names the AI client whose
+ * session writes, for the authorship record.
+ */
 export function postsSource(
   env: Env,
   project: SiteProject,
   viewer: Viewer,
-  fetcher?: typeof fetch,
+  { fetcher, client: aiClient }: { fetcher?: typeof fetch; client?: string } = {},
 ): ContentSource {
   const client = siteClient(env, project.site, fetcher);
   const writes = new Map<string, Write>();
@@ -156,17 +185,23 @@ export function postsSource(
           ? { itemId: ids[0]!, renamedFrom: null, versionBefore: null, versionAfter: null }
           : undefined);
       if (!action || !write) return;
-      if (write.renamedFrom) await moveHeld(env.DB, project.id, write.renamedFrom, write.itemId);
-      await drizzle(env.DB).insert(changes).values({
-        id: changeId,
-        projectId: project.id,
-        itemId: write.itemId,
-        personId: viewer.id,
-        action,
-        versionBefore: write.versionBefore,
-        versionAfter: write.versionAfter,
-        renamedFrom: write.renamedFrom,
-      });
+      if (write.renamedFrom) {
+        await moveHeld(env.DB, project.id, write.renamedFrom, write.itemId);
+        await moveBeside(env.DB, project.id, write.renamedFrom, write);
+      }
+      await drizzle(env.DB)
+        .insert(changes)
+        .values({
+          id: changeId,
+          projectId: project.id,
+          itemId: write.itemId,
+          personId: viewer.id,
+          action,
+          versionBefore: write.versionBefore,
+          versionAfter: write.versionAfter,
+          renamedFrom: write.renamedFrom,
+          client: aiClient ?? null,
+        });
       // The index is a cache; a failed read-back leaves it to the next refresh.
       try {
         if (write.renamedFrom) await removeFromIndex(env.DB, project.id, write.renamedFrom);
