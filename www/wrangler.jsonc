@@ -5,8 +5,7 @@
   // desk.dustinedwards.info (docs/public-site.md): the custom domain below is the app's until then.
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "carrel",
-  "compatibility_date": "2026-10-02",
-  "compatibility_flags": ["enable_request_signal"],
+  "compatibility_date": "2026-12-22",
   "main": "./worker.mjs",
   "assets": {
     "directory": "./dist",
