@@ -6,6 +6,7 @@ import { findViewer } from "~/lib/people.server";
 import { clearTokenCache } from "~/lib/novels/repo.server";
 import { fakeGoogle, serviceAccountKey } from "../google";
 import { fakeNovels, githubStyleKey } from "../novels";
+import { fakeFoxing, FOXING_KEY, FOXING_ORIGIN } from "../foxing";
 import { fakeSite, kindedAdapter, SITE_KEY, SITE_ORIGIN } from "../site";
 import {
   HARNESS_OWNER,
@@ -113,9 +114,11 @@ export async function setup(base: Env) {
 
   // One fetch for everything the app reaches: the fake site, the fake GitHub, the fake Google.
   const real = globalThis.fetch;
+  const foxing = fakeFoxing();
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new Request(input, init).url;
     if (url.startsWith(SITE_ORIGIN)) return site.fetch(input, init);
+    if (url.startsWith(FOXING_ORIGIN)) return foxing.fetch(input, init);
     if (url.startsWith("https://api.github.com")) return gh.fetch(input, init);
     if (/^https:\/\/(oauth2|www|docs|searchconsole)\.googleapis\.com/.test(url))
       return google.fetch(input, init);
@@ -126,6 +129,8 @@ export async function setup(base: Env) {
     ...base,
     ADMIN_EMAIL: HARNESS_OWNER,
     SITE_DUSTINEDWARDS_KEY: SITE_KEY,
+    SITE_FOXING_ORIGIN: FOXING_ORIGIN,
+    SITE_FOXING_KEY: FOXING_KEY,
     NOVELS_APP_ID: "123",
     NOVELS_APP_PRIVATE_KEY: appKey.pkcs1Pem,
     GOOGLE_SA_KEY: saKey.json,

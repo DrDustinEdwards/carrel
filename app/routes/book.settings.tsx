@@ -6,6 +6,7 @@ import { Link } from "capsomer/react/link";
 import { Alert, Banner } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { Disclosure } from "capsomer/react/disclosure";
+import { Field } from "capsomer/react/field";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import { Panel } from "capsomer/react/panel";
 
@@ -17,6 +18,7 @@ import { LabelColorEditor } from "capsomer/react/label-color-editor";
 import { deleteBook } from "~/lib/book-project.server";
 import { bookHead, bookRepo, requireBookProject } from "~/lib/books.server";
 import { getEnv, getViewer } from "~/lib/context";
+import { foxingRelease, setFoxingRelease } from "~/lib/foxing-release.server";
 import { shareFromForm } from "~/lib/people-admin.server";
 import { can } from "~/lib/roles";
 import { saveStatusList, statusList } from "~/lib/writing.server";
@@ -39,6 +41,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     canEdit: can(project.role, "edit"),
     canShare: can(project.role, "manage"),
     canDelete: getViewer(context).isOwner,
+    foxing: can(project.role, "send_external")
+      ? { release: await foxingRelease(env.DB, project) }
+      : null,
     connectionDetail: bookRepo(env).detail,
     labels: status.labels,
   };
@@ -61,6 +66,11 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     const done = await deleteBook(env.DB, repo, viewer, project);
     return done.ok ? redirect("/books") : { deleted: false, error: done.error };
   }
+  if (intent === "foxing") {
+    const project = await requireBookProject(env.DB, viewer, params.project, "read");
+    const linked = await setFoxingRelease(env.DB, project, String(form.get("release") ?? ""));
+    return { foxing: true, error: linked.ok ? null : linked.error };
+  }
   if (intent !== "labels") throw new Response("Bad request", { status: 400 });
   const project = await requireBookProject(env.DB, viewer, params.project, "edit");
   const saved = await saveStatusList(
@@ -72,7 +82,8 @@ export async function action({ params, request, context }: Route.ActionArgs) {
 }
 
 export default function BookSettings({ loaderData, actionData }: Route.ComponentProps) {
-  const { head, canEdit, canShare, canDelete, connectionDetail, labels } = loaderData;
+  const { head, canEdit, canShare, canDelete, foxing, connectionDetail, labels } = loaderData;
+  const linked = actionData && "foxing" in actionData ? actionData : null;
   const remover = useFetcher<typeof action>();
   const removing = useConfirmAction<true>();
   const navigation = useNavigation();
@@ -150,6 +161,33 @@ export default function BookSettings({ loaderData, actionData }: Route.Component
           </dl>
         </Panel>
       </div>
+
+      {foxing ? (
+        <Panel title="Foxing">
+          <Form method="post" className="cap-stack" data-gap="4">
+            <input type="hidden" name="intent" value="foxing" />
+            {linked?.error ? (
+              <Alert tone="crit">{linked.error}</Alert>
+            ) : linked ? (
+              <Banner tone="ok">Saved.</Banner>
+            ) : null}
+            <Field
+              label="The book's page on Foxing"
+              help="Start the book on Foxing, then paste its address here. Each chapter is sent from its own page."
+            >
+              <input
+                className="cap-input"
+                name="release"
+                defaultValue={foxing.release ?? ""}
+                autoComplete="off"
+              />
+            </Field>
+            <div className="cap-cluster" data-gap="3">
+              <Button type="submit">Save</Button>
+            </div>
+          </Form>
+        </Panel>
+      ) : null}
 
       {canShare ? <SharePanel site={false} /> : null}
 

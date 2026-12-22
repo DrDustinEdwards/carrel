@@ -1,10 +1,11 @@
 // One chapter: its scenes in order with their headers and Dustin's beats, and the chapter's text read
 // straight through, as the index last had it from Git.
 
-import { Form, redirect } from "react-router";
+import { Form, redirect, useNavigation } from "react-router";
 import { markup } from "capsomer/behavior/trusted-html";
 import { routerRenderLink } from "capsomer/react/link";
-import { Alert } from "capsomer/react/banner";
+import { Alert, Banner } from "capsomer/react/banner";
+import { Button } from "capsomer/react/button";
 import { InlineAddForm } from "capsomer/react/inline-add-form";
 import { Field } from "capsomer/react/field";
 import { Panel } from "capsomer/react/panel";
@@ -14,6 +15,7 @@ import { PageHead } from "capsomer/react/page-head";
 
 import { indexedFile, listFiles, listFindings, requireBookProject } from "~/lib/books.server";
 import { getEnv, getViewer } from "~/lib/context";
+import { foxingChapter, sendChapter } from "~/lib/foxing-release.server";
 import { blocksToHtml, parseProse } from "~/lib/novels/export";
 import { parseFile } from "~/lib/novels/frontmatter";
 import { slugify } from "@drdustinedwards/site-helpers/slug";
@@ -67,6 +69,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     project: { slug: project.slug, name: project.name },
     chapter: { slug: params.chapter, title: titleFromSegment(params.chapter) },
     canEdit: can(project.role, "edit"),
+    foxing: can(project.role, "send_external")
+      ? await foxingChapter(env.DB, project, params.chapter)
+      : null,
     scenes,
   };
 }
@@ -74,11 +79,22 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 export async function action({ params, request, context }: Route.ActionArgs) {
   const env = getEnv(context);
   const project = await requireBookProject(env.DB, getViewer(context), params.project, "edit");
-  const slug = slugify(String((await readForm(request)).get("name") ?? ""), {
+  const form = await readForm(request);
+  if (form.get("intent") === "foxing") {
+    const sent = await sendChapter(
+      env,
+      project,
+      params.chapter,
+      form.get("ready") === "on" ? "ready" : "draft",
+    );
+    return sent.ok ? { sent: true, error: null } : { sent: false, error: sent.error };
+  }
+  const slug = slugify(String(form.get("name") ?? ""), {
     max: 60,
   });
   if (!slug)
     return {
+      sent: false,
       error: "Give the scene a name with at least one letter or digit.",
     };
   const scenes = (await listFiles(env.DB, project))
@@ -127,8 +143,9 @@ function SceneFacts({ header }: { header: Header }) {
 }
 
 export default function Chapter({ loaderData, actionData }: Route.ComponentProps) {
-  const { project, chapter, canEdit, scenes } = loaderData;
+  const { project, chapter, canEdit, foxing, scenes } = loaderData;
   const base = `/b/${project.slug}`;
+  const sending = useNavigation().formData?.get("intent") === "foxing";
   return (
     <div className="cap-admin-page">
       <PageHead
@@ -139,9 +156,27 @@ export default function Chapter({ loaderData, actionData }: Route.ComponentProps
       <div className="cap-cluster" data-gap="3">
         <span>{plural(scenes.length, "scene")}</span>
         <span>{scenes.reduce((n, s) => n + s.words, 0).toLocaleString()} words</span>
+        {foxing ? (
+          <Form method="post" className="cap-cluster" data-gap="3">
+            <input type="hidden" name="intent" value="foxing" />
+            <span className="cap-muted">
+              {foxing.sentAt
+                ? `On Foxing: version ${foxing.version}, ${foxing.status === "ready" ? "ready for readers" : "a draft"}${foxing.changed ? ", changed here since" : ""}`
+                : "Not on Foxing yet"}
+            </span>
+            <label className="cap-cluster" data-gap="2">
+              <input type="checkbox" name="ready" defaultChecked={foxing.status === "ready"} />
+              Ready for readers
+            </label>
+            <Button type="submit" pending={sending}>
+              Send to Foxing
+            </Button>
+          </Form>
+        ) : null}
       </div>
 
       {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
+      {actionData?.sent ? <Banner tone="ok">Sent to Foxing.</Banner> : null}
 
       <div className="cap-panes app-chapter-split" data-flip>
         <Panel
