@@ -191,7 +191,9 @@ export async function sendChapter(
       error:
         typeof answer?.message === "string" && answer.message
           ? `Foxing refused: ${answer.message}`
-          : `Foxing answered ${response.status}.`,
+          : response.ok
+            ? "Foxing's answer could not be read. Send it again; it will not be added twice."
+            : `Foxing answered ${response.status}.`,
     };
   }
   await d

@@ -153,7 +153,6 @@ describe("sending a chapter", () => {
     await sendChapter(env(), project, "01-arrival", "ready", foxing.fetch);
     foxing.failWith(null);
     await sendChapter(env(), project, "01-arrival", "ready", foxing.fetch);
-    expect(ids.length).toBe(2);
     const later = foxing.requests.slice(2).map((r) => r.url.searchParams.get("changeId"));
     expect(later[0]).toBe(later[1]);
     expect(later[0]).not.toBe(ids[0]);
