@@ -62,7 +62,9 @@
       "social.tsx:acknowledge": "A decision recorded on the post, whose row is kept.",
       "social.tsx:edit": "The person edits a queued post's text before it goes out; nothing is removed.",
       "manuscripts.tsx:lock": "Sets or clears one Doc's AI lock in Carrel; choosing the old lock again restores it, and nothing in the Doc changes.",
-      "manuscripts.tsx:docs-email": "Changes how Carrel emails about direct writes; choosing the old setting again restores it."
+      "manuscripts.tsx:docs-email": "Changes how Carrel emails about direct writes; choosing the old setting again restores it.",
+      "book.settings.tsx:foxing": "A setting the person edits in place; saving again with the old value puts it back, and what was sent stays recorded.",
+      "book.chapter.tsx:foxing": "Adds a chapter to the book on Foxing or a new version of it; nothing in Carrel or on Foxing is removed, and sending the earlier text again puts it back."
     }
   },
   "sources": ["app", "workers"],
