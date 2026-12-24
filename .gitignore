@@ -27,3 +27,6 @@ coverage/
 
 # jscpd's JSON report, written by npm run check:bloat; never committed.
 report/
+
+# Written by every build (site-runtime-headers) from the site registry, so never committed.
+public/_headers
