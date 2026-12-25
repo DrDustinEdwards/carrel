@@ -6,6 +6,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { MODEL_IDS } from "@dustinedwards/site-runtime/anthropic";
 import { base64url, sha256Hex } from "@dustinedwards/site-runtime/encoding";
 
 import { docActivity, setDocLock } from "~/lib/google/docs-review.server";
@@ -420,7 +421,7 @@ describe("Carrel writes it", () => {
         id: "msg_test",
         type: "message",
         role: "assistant",
-        model: "claude-opus-5-5",
+        model: MODEL_IDS.deep,
         stop_reason: "end_turn",
         content: [{ type: "text", text: JSON.stringify(answer) }],
         usage: { input_tokens: 1000, output_tokens: 100 },
@@ -464,17 +465,17 @@ describe("Carrel writes it", () => {
       skipped: { quote: string }[];
       suggestionIds: string[];
     };
-    expect(result).toMatchObject({ engine: "api", model: "claude-opus-5-5" });
+    expect(result).toMatchObject({ engine: "api", model: MODEL_IDS.deep });
     expect(result.skipped.map((s) => s.quote)).toEqual(["not in the Doc"]);
     expect(asked[0]).toMatchObject({
-      model: "claude-opus-5-5",
+      model: MODEL_IDS.deep,
       output_config: { effort: "medium" },
     });
     const labels = google.docApi
       .get(DOC)!
       .suggestions.flatMap((s) => s.posts.map((p) => p.content));
     expect(labels).toContain(
-      "Carrel (Claude API) for Grok Bot (claude-opus-5-5), through Carrel: shorter",
+      `Carrel (Claude API) for Grok Bot (${MODEL_IDS.deep}), through Carrel: shorter`,
     );
     const usage = await testEnv.DB.prepare("SELECT feature, effort FROM ai_usage").all();
     expect(usage.results).toEqual([{ feature: "docs-edit", effort: "medium" }]);
@@ -555,7 +556,7 @@ describe("Carrel writes it", () => {
 
     const done = await ask({});
     expect(done.status).toBe(200);
-    expect(await done.json()).toMatchObject({ ok: true, model: "claude-opus-5-5" });
+    expect(await done.json()).toMatchObject({ ok: true, model: MODEL_IDS.deep });
     expect(JSON.stringify(asked[0])).toContain("The river was wide");
     const rows = await testEnv.DB.prepare("SELECT client FROM doc_edits").all();
     expect(rows.results).toEqual([{ client: "Carrel (Claude API) for Docs panel" }]);
