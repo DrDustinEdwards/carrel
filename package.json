@@ -60,7 +60,7 @@
     "@tiptap/starter-kit": "3.35.3",
     "@tiptap/y-tiptap": "3.3.3",
     "agents": "0.37.1",
-    "capsomer": "github:DrDustinEdwards/capsomer#v2.2.1",
+    "capsomer": "github:DrDustinEdwards/capsomer#v2.2.2",
     "docx": "9.18.0",
     "drizzle-orm": "0.45.4",
     "enarratio": "0.18.0",
