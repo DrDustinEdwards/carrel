@@ -3,12 +3,13 @@
 // Each must be refused, and refused before the site is asked to change anything.
 
 import { requireSiteProject } from "~/lib/projects.server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { autosave, readDraft, writeToSite } from "~/lib/content.server";
+import { refreshIndex } from "~/lib/index.server";
 
 import { addProject, testEnv, seedDesk } from "./env";
-import { connectedEnv, fakeSite, viewerFor, refusal, siteAs } from "./site";
+import { connectedEnv, fakeSite, viewerFor, refusal, siteAs, SITE_ORIGIN } from "./site";
 
 const SLUG = "de-info";
 
@@ -243,6 +244,51 @@ describe("the Owner's writes", () => {
       n: number;
     }>();
     expect(count!.n).toBe(2);
+  });
+});
+
+describe("the site's limiter refuses the read after a write", () => {
+  it("still announces the publication, and logs a warning rather than an error", async () => {
+    const site = fakeSite();
+    const env = connectedEnv();
+    const version = await seed(site, env);
+    const { viewer, project } = await as("owner@test.invalid");
+    await testEnv.DB.prepare(
+      "INSERT INTO social_accounts (key, name, platform, kind, handle, project_id) VALUES ('k', 'Example', 'bluesky', 'brand', 'x', ?)",
+    )
+      .bind(projectId)
+      .run();
+    let published = false;
+    const limited = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      if (published && request.method === "GET")
+        return Response.json(
+          { error: "rate-limited", message: "Too many requests." },
+          { status: 429 },
+        );
+      if (new URL(request.url).pathname.endsWith("/publish")) published = true;
+      return site.fetch(request);
+    }) as typeof fetch;
+    const errors = vi.spyOn(console, "error");
+    const outcome = await writeToSite(
+      env,
+      project,
+      viewer,
+      "post-one",
+      { action: "publish", expectedVersion: version },
+      limited,
+    );
+    expect(outcome).toMatchObject({ ok: true, status: "published" });
+    const event = await testEnv.DB.prepare("SELECT title, url FROM social_events").first();
+    // A first publication's address is not known until the site is read, which the refresh does.
+    expect(event).toEqual({ title: "One", url: "" });
+    expect(errors).not.toHaveBeenCalled();
+    await refreshIndex(env, { id: project.id, site: project.site }, site.fetch);
+    expect(await testEnv.DB.prepare("SELECT title, url FROM social_events").first()).toEqual({
+      title: "One",
+      url: `${SITE_ORIGIN}/blog/post-one`,
+    });
+    errors.mockRestore();
   });
 });
 

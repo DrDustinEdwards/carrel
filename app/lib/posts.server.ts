@@ -21,7 +21,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { changes, previewLinkRecords } from "~/db/schema";
 import { readDraft } from "~/lib/content.server";
 import { roomWork } from "~/lib/rooms.server";
-import { indexDoc, refreshIndex, removeFromIndex } from "~/lib/index.server";
+import { faultLevel, indexDoc, refreshIndex, removeFromIndex } from "~/lib/index.server";
 import type { Viewer } from "~/lib/people.server";
 import { answer, kitBase } from "~/lib/kit.server";
 import { requireSiteProject, type SiteProject } from "~/lib/projects.server";
@@ -212,7 +212,7 @@ export function postsSource(
         logEvent(
           "index.after-write-failed",
           { itemId: write.itemId, error: String(error) },
-          { level: "error" },
+          { level: faultLevel(error) },
         );
       }
     },
