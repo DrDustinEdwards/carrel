@@ -276,7 +276,7 @@ describe("the site's limiter refuses the read after a write", () => {
       project,
       viewer,
       "post-one",
-      { action: "publish", expectedVersion: version },
+      { action: "publish", expectedVersion: version, source: "# Two\n" },
       limited,
     );
     expect(outcome).toMatchObject({ ok: true, status: "published" });
@@ -288,10 +288,36 @@ describe("the site's limiter refuses the read after a write", () => {
     warnings.mockRestore();
     await refreshIndex(env, { id: project.id, site: project.site }, site.fetch);
     expect(await testEnv.DB.prepare("SELECT title, url FROM social_events").first()).toEqual({
-      title: "One",
+      title: "Two",
       url: `${SITE_ORIGIN}/blog/post-one`,
     });
     errors.mockRestore();
+  });
+});
+
+describe("the site's limiter refuses a write", () => {
+  it("says to try again in a minute", async () => {
+    const env = connectedEnv();
+    const { viewer, project } = await as("owner@test.invalid");
+    const refusing = (async () =>
+      Response.json(
+        { error: "rate-limited", message: "Too many requests." },
+        { status: 429 },
+      )) as typeof fetch;
+    const site = fakeSite();
+    const outcome = await writeToSite(
+      env,
+      project,
+      viewer,
+      "post-one",
+      { action: "save", source: "# One\n", expectedVersion: null },
+      (async (input: RequestInfo | URL, init?: RequestInit) =>
+        new Request(input, init).method === "GET"
+          ? site.fetch(input, init)
+          : refusing(input, init)) as typeof fetch,
+    );
+    expect(outcome).toMatchObject({ ok: false, reason: "failed" });
+    expect(outcome).toMatchObject({ message: expect.stringContaining("try again in a minute") });
   });
 });
 

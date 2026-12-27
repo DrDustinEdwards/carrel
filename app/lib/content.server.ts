@@ -418,8 +418,10 @@ export async function writeToSite(
 
   // The write landed; a failed re-read leaves the index, and a new piece's address, to the next refresh.
   let doc = current;
+  let read = false;
   try {
     doc = await client.get(itemId);
+    read = true;
     await indexDoc(env.DB, project.id, doc);
   } catch (error) {
     logEvent(
@@ -435,7 +437,8 @@ export async function writeToSite(
       await recordPublication(env.DB, project.id, {
         id: itemId,
         title: doc.title,
-        url: publicUrl(env, project.site, doc.path),
+        // Without the read the title may be the old one: no address has the refresh set both.
+        url: publicUrl(env, project.site, read ? doc.path : null),
         summary: summaryFrom(request.source ?? doc.source),
       });
     } catch (error) {
