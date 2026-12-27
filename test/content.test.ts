@@ -270,6 +270,7 @@ describe("the site's limiter refuses the read after a write", () => {
       return site.fetch(request);
     }) as typeof fetch;
     const errors = vi.spyOn(console, "error");
+    const warnings = vi.spyOn(console, "warn");
     const outcome = await writeToSite(
       env,
       project,
@@ -283,6 +284,8 @@ describe("the site's limiter refuses the read after a write", () => {
     // A first publication's address is not known until the site is read, which the refresh does.
     expect(event).toEqual({ title: "One", url: "" });
     expect(errors).not.toHaveBeenCalled();
+    expect(JSON.stringify(warnings.mock.calls)).toContain("index.after-write-failed");
+    warnings.mockRestore();
     await refreshIndex(env, { id: project.id, site: project.site }, site.fetch);
     expect(await testEnv.DB.prepare("SELECT title, url FROM social_events").first()).toEqual({
       title: "One",
