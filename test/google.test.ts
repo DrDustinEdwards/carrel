@@ -18,7 +18,7 @@ import { refreshGoogle } from "~/lib/google/refresh.server";
 import { trashCarrelFile } from "~/lib/google/trash.server";
 import { pageStats, refreshSearchConsole } from "~/lib/google/search-console.server";
 import {
-  assertAllowed,
+  assertGoogleCallAllowed,
   clearSaTokenCache,
   GoogleNotConnected,
   SA_SCOPES,
@@ -170,7 +170,7 @@ describe("the service account", () => {
     expect(google.requests).toEqual([]);
     // And the reads it does make pass.
     expect(() =>
-      assertAllowed("GET", "https://www.googleapis.com/drive/v3/files?q=x"),
+      assertGoogleCallAllowed("GET", "https://www.googleapis.com/drive/v3/files?q=x"),
     ).not.toThrow();
   });
 

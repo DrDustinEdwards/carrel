@@ -9,7 +9,7 @@ import { drizzle } from "drizzle-orm/d1";
 
 import { docEdits, sheetTabs } from "~/db/schema";
 import { setDocLock } from "~/lib/google/docs-review.server";
-import { assertAllowed, ServiceAccountRefused } from "~/lib/google/service-account.server";
+import { assertGoogleCallAllowed, ServiceAccountRefused } from "~/lib/google/service-account.server";
 
 import { mailbox, testEnv } from "./env";
 import { type fakeGoogle } from "./google";
@@ -293,13 +293,13 @@ describe("the wall", () => {
       ],
     ];
     for (const [what, url, body, opts] of bad)
-      expect(() => assertAllowed("POST", url, body, opts), what).toThrow(ServiceAccountRefused);
-    expect(() => assertAllowed("POST", slides, { requests: [comment] })).not.toThrow();
+      expect(() => assertGoogleCallAllowed("POST", url, body, opts), what).toThrow(ServiceAccountRefused);
+    expect(() => assertGoogleCallAllowed("POST", slides, { requests: [comment] })).not.toThrow();
     expect(() =>
-      assertAllowed("POST", slides, { requests: [text] }, { direct: true }),
+      assertGoogleCallAllowed("POST", slides, { requests: [text] }, { direct: true }),
     ).not.toThrow();
     expect(() =>
-      assertAllowed(
+      assertGoogleCallAllowed(
         "POST",
         sheets,
         { requests: [{ addSheet: { properties: { title: "T" } } }] },
@@ -307,14 +307,14 @@ describe("the wall", () => {
       ),
     ).not.toThrow();
     // Cells: only a range on the tab Carrel made, in the body of a PUT with valueInputOption RAW.
-    expect(() => assertAllowed("PUT", put("'Data'!A1"), {}, { tab: "T" })).toThrow(
+    expect(() => assertGoogleCallAllowed("PUT", put("'Data'!A1"), {}, { tab: "T" })).toThrow(
       ServiceAccountRefused,
     );
-    expect(() => assertAllowed("PUT", put("'Data'!A1"), {})).toThrow(ServiceAccountRefused);
-    expect(() => assertAllowed("PUT", put("'T'!A1"), {}, { tab: "T" })).not.toThrow();
-    expect(() => assertAllowed("PUT", put("'It''s'!A1"), {}, { tab: "It's" })).not.toThrow();
+    expect(() => assertGoogleCallAllowed("PUT", put("'Data'!A1"), {})).toThrow(ServiceAccountRefused);
+    expect(() => assertGoogleCallAllowed("PUT", put("'T'!A1"), {}, { tab: "T" })).not.toThrow();
+    expect(() => assertGoogleCallAllowed("PUT", put("'It''s'!A1"), {}, { tab: "It's" })).not.toThrow();
     expect(() =>
-      assertAllowed("PUT", `${put("'T'!A1").replace("RAW", "USER_ENTERED")}`, {}, { tab: "T" }),
+      assertGoogleCallAllowed("PUT", `${put("'T'!A1").replace("RAW", "USER_ENTERED")}`, {}, { tab: "T" }),
     ).toThrow(ServiceAccountRefused);
   });
 });
