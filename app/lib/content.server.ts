@@ -8,14 +8,14 @@ import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import { changes, drafts, itemDrafts, rooms } from "~/db/schema";
-import { indexDoc } from "~/lib/index.server";
+import { faultLevel, indexDoc, isRateLimited } from "~/lib/index.server";
 import { checkLegalWrite } from "~/lib/legal.server";
 import { missingAltRefusal, postFieldRefusal, searchFieldRefusal } from "~/lib/seo-checks";
 import { listedFields } from "~/lib/seo.server";
 import { forbid, requireCan, type Viewer } from "~/lib/people.server";
 import type { SiteProject } from "~/lib/projects.server";
 import { can, mayPublish, type Role } from "~/lib/roles";
-import { siteClient, siteConnection } from "~/lib/sites.server";
+import { publicUrl, siteClient } from "~/lib/sites.server";
 import { recordPublication, summaryFrom } from "~/lib/social/queue.server";
 import { heldFor, hold, release, type Held } from "~/lib/schedules.server";
 import { logEvent } from "@dustinedwards/site-runtime/log";
@@ -372,12 +372,14 @@ export async function writeToSite(
     logEvent(
       "write.failed",
       { itemId, action: request.action, error: String(error) },
-      { level: "error" },
+      { level: faultLevel(error) },
     );
     return {
       ok: false,
       reason: "failed",
-      message: "The site did not accept the write. Your text is kept here.",
+      message: isRateLimited(error)
+        ? "The site has had too many requests this minute. Your text is kept here; try again in a minute."
+        : "The site did not accept the write. Your text is kept here.",
     };
   }
 
@@ -414,26 +416,34 @@ export async function writeToSite(
       .where(draftOf(project.id, itemId, viewer.id));
   }
 
-  // The write landed; a failed re-read only leaves the index to the next refresh.
+  // The write landed; a failed re-read leaves the index, and a new piece's address, to the next refresh.
+  let doc = current;
+  let read = false;
   try {
-    const doc = await client.get(itemId);
+    doc = await client.get(itemId);
+    read = true;
     await indexDoc(env.DB, project.id, doc);
-    // A piece going live is the one event social posts may announce.
-    if (request.action === "publish" && doc.status === "published") {
-      const connection = siteConnection(env, project.site);
-      const url =
-        connection.state === "connected" && doc.path
-          ? new URL(doc.path, connection.origin).href
-          : "";
+  } catch (error) {
+    logEvent(
+      "index.after-write-failed",
+      { itemId, error: String(error) },
+      { level: faultLevel(error) },
+    );
+  }
+
+  // A piece going live is the one event social posts may announce.
+  if (request.action === "publish" && result.status === "published" && doc) {
+    try {
       await recordPublication(env.DB, project.id, {
         id: itemId,
         title: doc.title,
-        url,
-        summary: summaryFrom(doc.source),
+        // Without the read the title may be the old one: no address has the refresh set both.
+        url: publicUrl(env, project.site, read ? doc.path : null),
+        summary: summaryFrom(request.source ?? doc.source),
       });
+    } catch (error) {
+      logEvent("publication.record-failed", { itemId, error: String(error) }, { level: "error" });
     }
-  } catch (error) {
-    logEvent("index.after-write-failed", { itemId, error: String(error) }, { level: "error" });
   }
 
   return {

@@ -9,7 +9,7 @@ import { drizzle } from "drizzle-orm/d1";
 
 import { siteItems } from "~/db/schema";
 import { heldFor, heldIn, type Held } from "~/lib/schedules.server";
-import { siteClient, type SiteId } from "~/lib/sites.server";
+import { publicUrl, siteClient, type SiteId } from "~/lib/sites.server";
 
 type PostStatus = NonNullable<PostQuery["status"]>;
 
@@ -132,6 +132,8 @@ export function isRateLimited(error: unknown): boolean {
   return error instanceof SiteApiError && error.status === 429;
 }
 
+export const faultLevel = (error: unknown) => (isRateLimited(error) ? "warn" : "error");
+
 /**
  * Lists every item, upserts the summaries, drops items the site no longer lists, and fetches the
  * body of up to MAX_BODY_FETCHES items whose updatedAt moved since their body was read. The rest are
@@ -239,6 +241,14 @@ export async function refreshIndex(
       env.DB.prepare(
         "UPDATE site_items SET body_updated_at = ? WHERE project_id = ? AND item_id = ?",
       ).bind(doc.updatedAt ?? "", project.id, doc.id),
+      // A publication announced while the site could not be read back has no address yet.
+      ...(doc.status === "published" && doc.path
+        ? [
+            env.DB.prepare(
+              "UPDATE social_events SET url = ?, title = ? WHERE project_id = ? AND item_id = ? AND url = '' AND published_at IS NOT NULL",
+            ).bind(publicUrl(env, project.site, doc.path), doc.title, project.id, doc.id),
+          ]
+        : []),
     ]);
     fetched++;
   }

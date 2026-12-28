@@ -215,6 +215,12 @@ export function siteConnection(env: Env, id: SiteId): SiteConnection {
   return { state: "connected", origin: url.origin, key };
 }
 
+/** A piece's address on its site; empty while either half is unknown. */
+export function publicUrl(env: Env, id: SiteId, path: string | null): string {
+  const connection = siteConnection(env, id);
+  return connection.state === "connected" && path ? new URL(path, connection.origin).href : "";
+}
+
 /** Every configured site origin, for the image policy: a thumbnail loads from the site that serves it. */
 export function siteOrigins(env: Env): string[] {
   const origins: string[] = [];
