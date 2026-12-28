@@ -237,7 +237,7 @@ function valuesProblem(url: string, opts: DocWrite): string | null {
 }
 
 /** Throws ServiceAccountRefused unless the request is on the allowlist (and, for a Doc batch, passes the wall). */
-export function assertAllowed(
+export function assertGoogleCallAllowed(
   method: string,
   url: string,
   body?: unknown,
@@ -289,7 +289,7 @@ export function saClient(env: Env, fetcher: Fetch = timedFetch) {
       body?: unknown,
       opts: DocWrite = {},
     ): Promise<Response> {
-      assertAllowed(method, url, body, opts);
+      assertGoogleCallAllowed(method, url, body, opts);
       const token = await saAccessToken(connection.key, fetcher);
       return fetcher(url, {
         method,
