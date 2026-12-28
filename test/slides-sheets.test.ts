@@ -9,7 +9,10 @@ import { drizzle } from "drizzle-orm/d1";
 
 import { docEdits, sheetTabs } from "~/db/schema";
 import { setDocLock } from "~/lib/google/docs-review.server";
-import { assertGoogleCallAllowed, ServiceAccountRefused } from "~/lib/google/service-account.server";
+import {
+  assertGoogleCallAllowed,
+  ServiceAccountRefused,
+} from "~/lib/google/service-account.server";
 
 import { mailbox, testEnv } from "./env";
 import { type fakeGoogle } from "./google";
@@ -293,7 +296,9 @@ describe("the wall", () => {
       ],
     ];
     for (const [what, url, body, opts] of bad)
-      expect(() => assertGoogleCallAllowed("POST", url, body, opts), what).toThrow(ServiceAccountRefused);
+      expect(() => assertGoogleCallAllowed("POST", url, body, opts), what).toThrow(
+        ServiceAccountRefused,
+      );
     expect(() => assertGoogleCallAllowed("POST", slides, { requests: [comment] })).not.toThrow();
     expect(() =>
       assertGoogleCallAllowed("POST", slides, { requests: [text] }, { direct: true }),
@@ -310,11 +315,20 @@ describe("the wall", () => {
     expect(() => assertGoogleCallAllowed("PUT", put("'Data'!A1"), {}, { tab: "T" })).toThrow(
       ServiceAccountRefused,
     );
-    expect(() => assertGoogleCallAllowed("PUT", put("'Data'!A1"), {})).toThrow(ServiceAccountRefused);
+    expect(() => assertGoogleCallAllowed("PUT", put("'Data'!A1"), {})).toThrow(
+      ServiceAccountRefused,
+    );
     expect(() => assertGoogleCallAllowed("PUT", put("'T'!A1"), {}, { tab: "T" })).not.toThrow();
-    expect(() => assertGoogleCallAllowed("PUT", put("'It''s'!A1"), {}, { tab: "It's" })).not.toThrow();
     expect(() =>
-      assertGoogleCallAllowed("PUT", `${put("'T'!A1").replace("RAW", "USER_ENTERED")}`, {}, { tab: "T" }),
+      assertGoogleCallAllowed("PUT", put("'It''s'!A1"), {}, { tab: "It's" }),
+    ).not.toThrow();
+    expect(() =>
+      assertGoogleCallAllowed(
+        "PUT",
+        `${put("'T'!A1").replace("RAW", "USER_ENTERED")}`,
+        {},
+        { tab: "T" },
+      ),
     ).toThrow(ServiceAccountRefused);
   });
 });

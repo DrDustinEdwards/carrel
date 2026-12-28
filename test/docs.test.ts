@@ -16,7 +16,10 @@ import { panelAnswer } from "~/lib/google/panel.server";
 import { driveNotice, keepWatching } from "~/lib/google/watch.server";
 import { needsYou } from "~/lib/desk.server";
 import { visibleProjects } from "~/lib/people.server";
-import { assertGoogleCallAllowed, ServiceAccountRefused } from "~/lib/google/service-account.server";
+import {
+  assertGoogleCallAllowed,
+  ServiceAccountRefused,
+} from "~/lib/google/service-account.server";
 
 import { mailbox, testEnv } from "./env";
 import { type fakeGoogle, rsaPair } from "./google";
@@ -237,11 +240,16 @@ describe("suggest", () => {
     for (const [what, body] of bad)
       expect(() => assertGoogleCallAllowed("POST", url, body), what).toThrow(ServiceAccountRefused);
     expect(() =>
-      assertGoogleCallAllowed("POST", url, { requests: [insert], writeControl: { writeMode: "SUGGEST" } }),
+      assertGoogleCallAllowed("POST", url, {
+        requests: [insert],
+        writeControl: { writeMode: "SUGGEST" },
+      }),
     ).not.toThrow();
     // The Owner's own ask lets a direct write and an accept through, and nothing wider.
     const direct = { direct: true };
-    expect(() => assertGoogleCallAllowed("POST", url, { requests: [insert] }, direct)).not.toThrow();
+    expect(() =>
+      assertGoogleCallAllowed("POST", url, { requests: [insert] }, direct),
+    ).not.toThrow();
     expect(() =>
       assertGoogleCallAllowed(
         "POST",
@@ -255,7 +263,9 @@ describe("suggest", () => {
       { requests: [insert, { acceptSuggestion: { suggestionId: "s" } }] },
       { requests: [insert], writeControl: { writeMode: "SUGGEST" } },
     ])
-      expect(() => assertGoogleCallAllowed("POST", url, body, direct)).toThrow(ServiceAccountRefused);
+      expect(() => assertGoogleCallAllowed("POST", url, body, direct)).toThrow(
+        ServiceAccountRefused,
+      );
   });
 });
 
