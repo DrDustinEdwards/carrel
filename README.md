@@ -79,7 +79,7 @@ Adding a site is config: an entry in `SITES` (name, origin var, key secret, the 
 
 Until the key is set, the site shows as not connected, and the health check reports it as not connected rather than failing. Once it is set:
 
-- the health check runs site-api's conformance suite against the site every 15 minutes and emails on a change of state;
+- the health check runs site-api's conformance suite against the site every 15 minutes and emails on a change of state. A site on a newer site-api of the same major, failing only the schema hash, passes for a day, while its update to Carrel is on the way;
 - the same cron refreshes the one view's index.
 
 ## Connecting the writing repository
