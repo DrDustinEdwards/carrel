@@ -10,6 +10,14 @@
 // the site's API address, never a key or site text.
 
 import {
+  aheadVersion,
+  lastProbe,
+  nextProbe,
+  PROBE_STEP,
+  settleAhead,
+  settleProbe,
+} from "~/lib/health-sites.server";
+import {
   checkDriveFile,
   checkSearchConsole,
   checkServiceAccount,
@@ -41,7 +49,7 @@ import { plural } from "@drdustinedwards/site-helpers/text";
 
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 /** A site's line in the conformance report, in the scoreboard's format (devkit live/README). */
-type SiteConformance = {
+export type SiteConformance = {
   status: "pass" | "fail" | "error";
   findings: { severity: "error"; check: "M1"; detail: string }[];
 };
@@ -51,19 +59,9 @@ export type CheckResult = {
   ok: boolean;
   detail: string;
   conformance?: { origin: string } & SiteConformance;
+  /** The newer site-api version of a site whose only failure is the schema hash (settleAhead). */
+  ahead?: string;
 };
-
-/**
- * The probe post publishes, renames and deletes a post, and each purges the site's stored pages. Cloudflare rations purges
- * per account, shared by every site's Worker (Free: 5 a minute, bucket of 25), so each health run (every 15 minutes)
- * probes only the one site that is due: once a day, and an hour after a failing probe. A site's failures are kept
- * (reports, "probe-sites") and carried into every report until its next probe.
- */
-const PROBE_REPORT = "probe-sites";
-const PROBE_EVERY_MS = 24 * 60 * 60 * 1000;
-const PROBE_RETRY_MS = 60 * 60 * 1000;
-const PROBE_STEP = "probe post:";
-type ProbeRecord = { sites: Record<string, { at: string; findings: SiteConformance["findings"] }> };
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -179,6 +177,7 @@ async function checkSite(
     }
     const failed = report.checks.filter((c) => !c.ok);
     return {
+      ahead: await aheadVersion(failed, connection, fetcher),
       name,
       ok: false,
       detail: `${site} does not conform. ${failed.map((c) => `${c.name}: ${c.detail}`).join(" | ")}`,
@@ -321,79 +320,7 @@ export async function runChecks(
     checkDriveFile(env, fetcher),
     checkSocialTemplates(env),
   ]);
-  return settleProbe(env, results, last, probed?.origin, now);
-}
-
-/** The connected site whose probe is due and oldest (never probed first), or undefined. */
-export function nextProbe(env: Env, last: ProbeRecord | null, now: Date) {
-  let next: { id: SiteId; origin: string; at: number } | undefined;
-  for (const id of SITE_IDS) {
-    const connection = siteConnection(env, id);
-    if (connection.state !== "connected") continue;
-    const { origin } = connection;
-    const record = last?.sites[origin];
-    const at = record ? Date.parse(record.at) : 0;
-    const wait = record?.findings.length ? PROBE_RETRY_MS : PROBE_EVERY_MS;
-    if ((!record || now.getTime() - at >= wait) && (!next || at < next.at))
-      next = { id, origin, at };
-  }
-  return next;
-}
-
-async function lastProbe(env: Env): Promise<ProbeRecord | null> {
-  try {
-    const row = await drizzle(env.DB)
-      .select()
-      .from(reports)
-      .where(eq(reports.name, PROBE_REPORT))
-      .get();
-    return row ? (JSON.parse(row.body) as ProbeRecord) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The probed site's findings replace its record; every other site carries its last probe's. */
-async function settleProbe(
-  env: Env,
-  results: CheckResult[],
-  last: ProbeRecord | null,
-  probedOrigin: string | undefined,
-  now: Date,
-): Promise<CheckResult[]> {
-  const sites: ProbeRecord["sites"] = { ...last?.sites };
-  const fresh = results.find((r) => r.conformance && r.conformance.origin === probedOrigin);
-  if (fresh?.conformance) {
-    const at = now.toISOString();
-    sites[fresh.conformance.origin] = {
-      at,
-      findings: fresh.conformance.findings.filter((f) => f.detail.includes(PROBE_STEP)),
-    };
-    const body = JSON.stringify({ sites } satisfies ProbeRecord);
-    try {
-      await drizzle(env.DB)
-        .insert(reports)
-        .values({ name: PROBE_REPORT, body, at })
-        .onConflictDoUpdate({ target: reports.name, set: { body, at } });
-    } catch (error) {
-      logEvent("health.probe-record-failed", { error: errorMessage(error) }, { level: "error" });
-    }
-  }
-  return results.map((r) => {
-    if (!r.conformance || r === fresh) return r;
-    const carried = sites[r.conformance.origin]?.findings ?? [];
-    if (!carried.length) return r;
-    return {
-      ...r,
-      ok: false,
-      detail: `${r.detail}${r.ok ? ` ${carried.length} probe post step(s) failed at the last probe.` : ""}`,
-      conformance: {
-        origin: r.conformance.origin,
-        status: "fail",
-        findings: [...r.conformance.findings, ...carried],
-      },
-    };
-  });
+  return settleProbe(env, await settleAhead(env, results, now), last, probed?.origin, now);
 }
 
 /**

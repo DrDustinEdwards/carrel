@@ -3,7 +3,8 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { nextProbe, runChecks } from "~/lib/health.server";
+import { runChecks } from "~/lib/health.server";
+import { nextProbe } from "~/lib/health-sites.server";
 import { siteFigureMarkup } from "~/lib/site-markdown";
 import { addPerson, resetDb, testEnv } from "./env";
 import { SITE_KEY, SITE_ORIGIN } from "./site";

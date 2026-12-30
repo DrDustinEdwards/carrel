@@ -1,6 +1,7 @@
 // Planted problems for the health check: one email per change of state, never one per run, and an
 // alert that fails to send is retried rather than lost.
 
+import { PACKAGE_VERSION } from "@dustinedwards/site-api";
 import { createExecutionContext } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -224,6 +225,67 @@ describe("site health", () => {
       checks: Array<{ name: string; status: string }>;
     };
     expect(checks.find((c) => c.name === "alerts")?.status).toBe("pass");
+  });
+
+  /** A site on another contract: a drifted hash at the given package version. */
+  function onVersion(site: ReturnType<typeof fakeSite>, packageVersion: string) {
+    return async (url: string, init?: RequestInit) => {
+      const response = await through(site)(url, init);
+      if (!url.startsWith(SITE_ORIGIN) || !url.endsWith("/meta") || !response.ok) return response;
+      const meta = (await response.json()) as Record<string, unknown>;
+      return Response.json({ ...meta, schemaHash: "f".repeat(64), packageVersion });
+    };
+  }
+  const [major, minor, patch] = PACKAGE_VERSION.split(".").map(Number) as [number, number, number];
+  const newer = `${major}.${minor}.${patch + 1}`;
+  const hours = (n: number) => () => new Date(Date.parse("2026-11-21T00:00:00Z") + n * 3_600_000);
+  const siteCheck = (run: Awaited<ReturnType<typeof runHealth>>) =>
+    run.results.find((r) => r.name === "site-dustinedwards")!;
+
+  it("gives a site ahead of Carrel a day, then fails it, and a further release does not restart the day", async () => {
+    const site = fakeSite();
+    const box = mailbox();
+    const env = { ...connectedEnv(), EMAIL: box.EMAIL };
+    const first = siteCheck(await runHealth(env, onVersion(site, newer), hours(0)));
+    expect(first.ok).toBe(true);
+    expect(first.conformance?.status).toBe("pass");
+    const later = `${major}.${minor + 1}.0`;
+    expect(siteCheck(await runHealth(env, onVersion(site, later), hours(23))).ok).toBe(true);
+    // The made-up clock trips other checks, so only the site's own line is read.
+    const alerted = () => box.sent.some((m) => m.text.includes("FAIL site-dustinedwards"));
+    expect(alerted()).toBe(false);
+    expect(siteCheck(await runHealth(env, onVersion(site, later), hours(24))).ok).toBe(false);
+    expect(alerted()).toBe(true);
+  });
+
+  it("starts a new day once the site has conformed again", async () => {
+    const site = fakeSite();
+    const env = { ...connectedEnv(), EMAIL: mailbox().EMAIL };
+    await runHealth(env, onVersion(site, newer), hours(0));
+    await runHealth(env, through(site), hours(1));
+    expect(siteCheck(await runHealth(env, onVersion(site, newer), hours(30))).ok).toBe(true);
+  });
+
+  it.each([
+    ["behind", "0.2.0"],
+    ["on Carrel's own version", PACKAGE_VERSION],
+    ["a major ahead", `${major + 1}.0.0`],
+  ])("PLANT: a drifted site %s fails at once", async (_, version) => {
+    const env = { ...connectedEnv(), EMAIL: mailbox().EMAIL };
+    expect(siteCheck(await runHealth(env, onVersion(fakeSite(), version), hours(0))).ok).toBe(
+      false,
+    );
+  });
+
+  it("PLANT: a site ahead that fails another check fails at once", async () => {
+    const site = fakeSite();
+    site.adapter.mentions!.decide = async () => ({
+      status: "approved",
+      version: "m9",
+      purged: null,
+    });
+    const env = { ...connectedEnv(), EMAIL: mailbox().EMAIL };
+    expect(siteCheck(await runHealth(env, onVersion(site, newer), hours(0))).ok).toBe(false);
   });
 
   it("PLANT: the public report names a drifted site's failed check, and nothing the site said", async () => {
