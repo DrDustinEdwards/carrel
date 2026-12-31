@@ -117,14 +117,14 @@
     "@drdustinedwards/site-helpers": {
       "playwright-core": "$playwright-core"
     },
+    "glob@^14": "^15.0.14",
     "linkedom": {
       "htmlparser2": "$htmlparser2"
     },
     "micromark-extension-math": {
       "katex": "0.18.2"
     },
-    "ws@^8": "^8.23.4",
-    "glob@^14": "^15.0.14"
+    "ws@^8": "^8.23.4"
   },
   "engines": {
     "node": "26.13.1"
