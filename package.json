@@ -122,7 +122,9 @@
     },
     "micromark-extension-math": {
       "katex": "0.18.2"
-    }
+    },
+    "ws@^8": "^8.23.4",
+    "glob@^14": "^15.0.14"
   },
   "engines": {
     "node": "26.13.1"
