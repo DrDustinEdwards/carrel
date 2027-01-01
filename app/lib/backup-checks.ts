@@ -59,6 +59,10 @@ const CREDENTIAL_ALLOW = {
 };
 
 export const BACKUP_OPTIONS = {
+  // Gzipped, and 14 days here: the Amazon copy (capsid-backups) holds the weekly and monthly history.
+  compress: true,
+  retention: { policy: { daily: 14, weekly: 0, monthly: 0 } },
+
   exclude: [...EXCLUDED_TABLES],
   required: [...REQUIRED_TABLES],
   check: ownerProblems,
